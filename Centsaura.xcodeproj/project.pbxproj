@@ -6,11 +6,81 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		AA000000000000000072AA /* CentsauraMonitor.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000001AA /* CentsauraMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000073AA /* CentsauraShieldAction.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000002AA /* CentsauraShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000074AA /* CentsauraShield.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA000000000000000091AA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D032EF222FAD7B7F00B453EE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA000000000000000031AA;
+			remoteInfo = CentsauraMonitor;
+		};
+		AA000000000000000092AA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D032EF222FAD7B7F00B453EE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA000000000000000032AA;
+			remoteInfo = CentsauraShieldAction;
+		};
+		AA000000000000000093AA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D032EF222FAD7B7F00B453EE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA000000000000000033AA;
+			remoteInfo = CentsauraShield;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA000000000000000071AA /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA000000000000000072AA /* CentsauraMonitor.appex in Embed App Extensions */,
+				AA000000000000000073AA /* CentsauraShieldAction.appex in Embed App Extensions */,
+				AA000000000000000074AA /* CentsauraShield.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		AA000000000000000001AA /* CentsauraMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CentsauraMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA000000000000000002AA /* CentsauraShieldAction.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CentsauraShieldAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA000000000000000003AA /* CentsauraShield.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CentsauraShield.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D032EF2A2FAD7B7F00B453EE /* Centsaura.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Centsaura.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA000000000000000021AA /* Exceptions for "CentsauraMonitor" folder in "CentsauraMonitor" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA000000000000000031AA /* CentsauraMonitor */;
+		};
+		AA000000000000000022AA /* Exceptions for "CentsauraShieldAction" folder in "CentsauraShieldAction" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA000000000000000032AA /* CentsauraShieldAction */;
+		};
+		AA000000000000000023AA /* Exceptions for "CentsauraShield" folder in "CentsauraShield" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA000000000000000033AA /* CentsauraShield */;
+		};
 		D032EF362FAD7B8000B453EE /* Exceptions for "Centsaura" folder in "Centsaura" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -21,6 +91,30 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		AA000000000000000011AA /* CentsauraMonitor */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA000000000000000021AA /* Exceptions for "CentsauraMonitor" folder in "CentsauraMonitor" target */,
+			);
+			path = CentsauraMonitor;
+			sourceTree = "<group>";
+		};
+		AA000000000000000012AA /* CentsauraShieldAction */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA000000000000000022AA /* Exceptions for "CentsauraShieldAction" folder in "CentsauraShieldAction" target */,
+			);
+			path = CentsauraShieldAction;
+			sourceTree = "<group>";
+		};
+		AA000000000000000013AA /* CentsauraShield */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA000000000000000023AA /* Exceptions for "CentsauraShield" folder in "CentsauraShield" target */,
+			);
+			path = CentsauraShield;
+			sourceTree = "<group>";
+		};
 		D032EF2C2FAD7B7F00B453EE /* Centsaura */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -32,6 +126,27 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		AA000000000000000042AA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000052AA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000062AA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D032EF272FAD7B7F00B453EE /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -46,6 +161,9 @@
 			isa = PBXGroup;
 			children = (
 				D032EF2C2FAD7B7F00B453EE /* Centsaura */,
+				AA000000000000000011AA /* CentsauraMonitor */,
+				AA000000000000000012AA /* CentsauraShieldAction */,
+				AA000000000000000013AA /* CentsauraShield */,
 				D032EF2B2FAD7B7F00B453EE /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,6 +172,9 @@
 			isa = PBXGroup;
 			children = (
 				D032EF2A2FAD7B7F00B453EE /* Centsaura.app */,
+				AA000000000000000001AA /* CentsauraMonitor.appex */,
+				AA000000000000000002AA /* CentsauraShieldAction.appex */,
+				AA000000000000000003AA /* CentsauraShield.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -61,6 +182,72 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		AA000000000000000031AA /* CentsauraMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA000000000000000D1AA /* Build configuration list for PBXNativeTarget "CentsauraMonitor" */;
+			buildPhases = (
+				AA000000000000000041AA /* Sources */,
+				AA000000000000000042AA /* Frameworks */,
+				AA000000000000000043AA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA000000000000000011AA /* CentsauraMonitor */,
+			);
+			name = CentsauraMonitor;
+			packageProductDependencies = (
+			);
+			productName = CentsauraMonitor;
+			productReference = AA000000000000000001AA /* CentsauraMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA000000000000000032AA /* CentsauraShieldAction */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA000000000000000D2AA /* Build configuration list for PBXNativeTarget "CentsauraShieldAction" */;
+			buildPhases = (
+				AA000000000000000051AA /* Sources */,
+				AA000000000000000052AA /* Frameworks */,
+				AA000000000000000053AA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA000000000000000012AA /* CentsauraShieldAction */,
+			);
+			name = CentsauraShieldAction;
+			packageProductDependencies = (
+			);
+			productName = CentsauraShieldAction;
+			productReference = AA000000000000000002AA /* CentsauraShieldAction.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA000000000000000033AA /* CentsauraShield */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA000000000000000D3AA /* Build configuration list for PBXNativeTarget "CentsauraShield" */;
+			buildPhases = (
+				AA000000000000000061AA /* Sources */,
+				AA000000000000000062AA /* Frameworks */,
+				AA000000000000000063AA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA000000000000000013AA /* CentsauraShield */,
+			);
+			name = CentsauraShield;
+			packageProductDependencies = (
+			);
+			productName = CentsauraShield;
+			productReference = AA000000000000000003AA /* CentsauraShield.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		D032EF292FAD7B7F00B453EE /* Centsaura */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D032EF372FAD7B8000B453EE /* Build configuration list for PBXNativeTarget "Centsaura" */;
@@ -68,10 +255,14 @@
 				D032EF262FAD7B7F00B453EE /* Sources */,
 				D032EF272FAD7B7F00B453EE /* Frameworks */,
 				D032EF282FAD7B7F00B453EE /* Resources */,
+				AA000000000000000071AA /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AA000000000000000081AA /* PBXTargetDependency */,
+				AA000000000000000082AA /* PBXTargetDependency */,
+				AA000000000000000083AA /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D032EF2C2FAD7B7F00B453EE /* Centsaura */,
@@ -93,6 +284,15 @@
 				LastSwiftUpdateCheck = 2640;
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
+					AA000000000000000031AA = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					AA000000000000000032AA = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					AA000000000000000033AA = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
 					D032EF292FAD7B7F00B453EE = {
 						CreatedOnToolsVersion = 26.4.1;
 					};
@@ -113,11 +313,35 @@
 			projectRoot = "";
 			targets = (
 				D032EF292FAD7B7F00B453EE /* Centsaura */,
+				AA000000000000000031AA /* CentsauraMonitor */,
+				AA000000000000000032AA /* CentsauraShieldAction */,
+				AA000000000000000033AA /* CentsauraShield */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		AA000000000000000043AA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000053AA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000063AA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D032EF282FAD7B7F00B453EE /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -128,6 +352,27 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		AA000000000000000041AA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000051AA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA000000000000000061AA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D032EF262FAD7B7F00B453EE /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,14 +382,172 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		AA000000000000000081AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA000000000000000031AA /* CentsauraMonitor */;
+			targetProxy = AA000000000000000091AA /* PBXContainerItemProxy */;
+		};
+		AA000000000000000082AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA000000000000000032AA /* CentsauraShieldAction */;
+			targetProxy = AA000000000000000092AA /* PBXContainerItemProxy */;
+		};
+		AA000000000000000083AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA000000000000000033AA /* CentsauraShield */;
+			targetProxy = AA000000000000000093AA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		AA000000000000000A1AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraMonitor/CentsauraMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.monitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA000000000000000A2AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraMonitor/CentsauraMonitor.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.monitor;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA000000000000000B1AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraShieldAction/CentsauraShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraShieldAction/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.shieldaction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA000000000000000B2AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraShieldAction/CentsauraShieldAction.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraShieldAction/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.shieldaction;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		AA000000000000000C1AA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraShield/CentsauraShield.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraShield/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.shield;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AA000000000000000C2AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = CentsauraShield/CentsauraShield.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CentsauraShield/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = serenity.Centsaura.shield;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		D032EF382FAD7B8000B453EE /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Centsaura/Centsaura.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Centsaura/Info.plist;
@@ -152,8 +555,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportsDocumentBrowser = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -176,8 +578,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Centsaura/Centsaura.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Centsaura/Info.plist;
@@ -185,8 +589,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportsDocumentBrowser = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -256,7 +659,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -313,7 +716,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -326,6 +729,33 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		AA000000000000000D1AA /* Build configuration list for PBXNativeTarget "CentsauraMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000A1AA /* Debug */,
+				AA000000000000000A2AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA000000000000000D2AA /* Build configuration list for PBXNativeTarget "CentsauraShieldAction" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000B1AA /* Debug */,
+				AA000000000000000B2AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA000000000000000D3AA /* Build configuration list for PBXNativeTarget "CentsauraShield" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000C1AA /* Debug */,
+				AA000000000000000C2AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		D032EF252FAD7B7F00B453EE /* Build configuration list for PBXProject "Centsaura" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

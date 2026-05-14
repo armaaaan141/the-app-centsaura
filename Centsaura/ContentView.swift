@@ -1,20 +1,18 @@
-//
-//  ContentView.swift
-//  Centsaura
-//
-//  Created by Armaan manjiyani on 5/7/26.
-//
-
 import SwiftUI
 
 struct ContentView: View {
-    @Binding var document: CentsauraDocument
+    @EnvironmentObject var challenge: ChallengeManager
+    @AppStorage("hasAgreedToTerms") private var hasAgreedToTerms = false
 
     var body: some View {
-        TextEditor(text: $document.text)
+        if !hasAgreedToTerms {
+            ConsentView()
+        } else if !challenge.challengeActive {
+            OnboardingView()
+                .environmentObject(challenge)
+        } else {
+            MainTabView()
+                .environmentObject(challenge)
+        }
     }
-}
-
-#Preview {
-    ContentView(document: .constant(CentsauraDocument()))
 }
