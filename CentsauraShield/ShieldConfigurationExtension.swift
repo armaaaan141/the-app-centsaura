@@ -29,12 +29,17 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private static let orangeDeep = UIColor(red: 0.8, green: 0.333, blue: 0.0, alpha: 1.0)     // #CC5500
 
     // MARK: - Required data-source methods
+    //
+    // These are the four methods the system calls. Signatures match Apple's
+    // ShieldConfigurationDataSource exactly — single-token form for whole-app
+    // / whole-domain shields, and the (shielding:in:) form for individual apps
+    // or domains shielded as part of a category.
 
     override func configuration(shielding application: ApplicationToken) -> ShieldConfiguration {
         buildShield()
     }
 
-    override func configuration(shielding applicationCategory: ActivityCategoryToken) -> ShieldConfiguration {
+    override func configuration(shielding application: ApplicationToken, in category: ActivityCategoryToken) -> ShieldConfiguration {
         buildShield()
     }
 
@@ -42,7 +47,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         buildShield()
     }
 
-    override func configuration(shielding webDomainCategory: ActivityCategoryToken) -> ShieldConfiguration {
+    override func configuration(shielding webDomain: WebDomainToken, in category: ActivityCategoryToken) -> ShieldConfiguration {
         buildShield()
     }
 
