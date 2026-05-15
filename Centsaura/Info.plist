@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>centsaura</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSFamilyControlsUsageDescription</key>
+	<string>Centsaura uses Screen Time to block shopping apps and websites during your no-spend challenge.</string>
+	<key>NSUserNotificationUsageDescription</key>
+	<string>Centsaura sends reminders when you attempt to access a blocked app and when challenge milestones are reached.</string>
+</dict>
+</plist>
