@@ -36,11 +36,30 @@ class ShieldActionExtension: ShieldActionDelegate {
         action: ShieldAction,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
-        // On primary button tap, fire the notification from here — ShieldAction extensions
-        // can post local notifications; ShieldConfiguration extensions cannot.
-        // punishment_pending was already written to shared UserDefaults by
-        // ShieldConfigurationExtension when the shield first appeared.
+        // ShieldAction extensions have a more permissive runtime context than
+        // ShieldConfiguration extensions, so this is the right place to:
+        //   1. Mark the punishment as pending in shared UserDefaults
+        //   2. Set a 3-hour deadline
+        //   3. Increment the weekly attempts counter
+        //   4. Fire a local notification reminding the user to complete the challenge
+        //
+        // Doing any of this inside ShieldConfigurationExtension would risk that
+        // extension being killed by the system, which causes iOS to fall back
+        // to the default Apple shield UI.
+
+        let defaults = UserDefaults(suiteName: "group.serenity.centsaura") ?? .standard
+
         if action == .primaryButtonPressed {
+            // Record the bypass attempt
+            if defaults.bool(forKey: "punishment_pending") == false {
+                defaults.set(true, forKey: "punishment_pending")
+                defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
+            }
+            // Increment weekly counter (reset elsewhere by the main app on Mondays)
+            let weekly = defaults.integer(forKey: "weekly_unlock_count")
+            defaults.set(weekly + 1, forKey: "weekly_unlock_count")
+            defaults.synchronize()
+
             schedulePunishmentNotification()
         }
         // .close keeps the app blocked and returns to home screen.

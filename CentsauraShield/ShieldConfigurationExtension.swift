@@ -3,8 +3,17 @@ import ManagedSettingsUI
 import UIKit
 
 // MARK: - ShieldConfigurationExtension
-// Lives in the CentsauraShield target
-// Controls what the shield screen LOOKS like when a blocked app is opened
+// Lives in the CentsauraShield target.
+// Controls what the shield screen LOOKS like when a blocked app is opened.
+//
+// CRITICAL: Configuration extensions have very strict memory + execution-time
+// limits. If we go over, iOS silently falls back to the default Apple shield.
+// Rules followed in this file:
+//   1. NO UserDefaults *writes* (only reads). Writes are deferred to the action
+//      extension which has a more permissive runtime context.
+//   2. NO heavy work, no networking, no big image generation each call.
+//   3. The brand icon is built ONCE and cached as a static let.
+//   4. Pure functions only — no side effects.
 
 class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
@@ -12,21 +21,28 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private let kWeeklyUnlocks = "weekly_unlock_count"
     private let kUserGoal = "user_goal"
 
-    // MARK: - App Token
+    // Pre-built icon (built once across all shield invocations in this process)
+    private static let brandIcon: UIImage = ShieldConfigurationExtension.makeBrandIcon()
 
-    func configuration(shielding application: ApplicationToken) -> ShieldConfiguration {
+    // Centsaura orange — matches the new in-app theme
+    private static let orange = UIColor(red: 1.0, green: 0.478, blue: 0.0, alpha: 1.0)         // #FF7A00
+    private static let orangeDeep = UIColor(red: 0.8, green: 0.333, blue: 0.0, alpha: 1.0)     // #CC5500
+
+    // MARK: - Required data-source methods
+
+    override func configuration(shielding application: ApplicationToken) -> ShieldConfiguration {
         buildShield()
     }
 
-    // MARK: - App Category Token
-
-    func configuration(shielding applicationCategory: ActivityCategoryToken) -> ShieldConfiguration {
+    override func configuration(shielding applicationCategory: ActivityCategoryToken) -> ShieldConfiguration {
         buildShield()
     }
 
-    // MARK: - Web Domain Token
+    override func configuration(shielding webDomain: WebDomainToken) -> ShieldConfiguration {
+        buildShield()
+    }
 
-    func configuration(shielding webDomain: WebDomainToken) -> ShieldConfiguration {
+    override func configuration(shielding webDomainCategory: ActivityCategoryToken) -> ShieldConfiguration {
         buildShield()
     }
 
@@ -35,41 +51,43 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private func buildShield() -> ShieldConfiguration {
         let weeklyAttempts = defaults.integer(forKey: kWeeklyUnlocks)
         let userGoal = defaults.string(forKey: kUserGoal) ?? ""
-        let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)
-
-        // Record the bypass attempt the moment the shield appears so punishment
-        // is logged even if the user presses home without tapping the button.
-        // The notification is fired from ShieldActionExtension (more capable context).
-        if defaults.bool(forKey: "punishment_pending") == false {
-            defaults.set(true, forKey: "punishment_pending")
-            if defaults.object(forKey: "punishment_deadline") == nil {
-                defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
-            }
-            defaults.synchronize()
-        }
 
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialDark,
-            backgroundColor: UIColor(red: 0.09, green: 0.09, blue: 0.09, alpha: 0.97),
-            icon: makeBrandIcon(),
+            backgroundColor: UIColor(red: 0.04, green: 0.04, blue: 0.04, alpha: 0.97),
+            icon: Self.brandIcon,
             title: shieldTitle(weeklyAttempts: weeklyAttempts),
             subtitle: shieldSubtitle(userGoal: userGoal, weeklyAttempts: weeklyAttempts),
             primaryButtonLabel: shieldPrimaryLabel(weeklyAttempts: weeklyAttempts),
-            primaryButtonBackgroundColor: coral,
+            primaryButtonBackgroundColor: Self.orange,
             secondaryButtonLabel: nil
         )
     }
 
-    // MARK: - Brand Icon
+    // MARK: - Brand Icon (built once)
 
-    private func makeBrandIcon() -> UIImage {
+    private static func makeBrandIcon() -> UIImage {
         let size = CGSize(width: 60, height: 60)
-        let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)
         let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { _ in
-            // Coral circle background
-            coral.setFill()
-            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+        return renderer.image { ctx in
+            // Orange gradient circle
+            let colors = [orange.cgColor, orangeDeep.cgColor] as CFArray
+            let space = CGColorSpaceCreateDeviceRGB()
+            if let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0.0, 1.0]) {
+                ctx.cgContext.saveGState()
+                ctx.cgContext.addEllipse(in: CGRect(origin: .zero, size: size))
+                ctx.cgContext.clip()
+                ctx.cgContext.drawLinearGradient(
+                    gradient,
+                    start: CGPoint(x: 0, y: 0),
+                    end: CGPoint(x: size.width, y: size.height),
+                    options: []
+                )
+                ctx.cgContext.restoreGState()
+            } else {
+                orange.setFill()
+                UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+            }
 
             // White "C" centered
             let attrs: [NSAttributedString.Key: Any] = [
