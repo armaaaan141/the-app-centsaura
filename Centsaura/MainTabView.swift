@@ -4,6 +4,7 @@ struct MainTabView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @State private var selectedTab = 0
     @State private var previousTab = 0
+    @State private var loadedTabs: Set<Int> = [0]   // lazy: only load on first visit
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -20,17 +21,22 @@ struct MainTabView: View {
             FloatingTabBar(selectedTab: $selectedTab, previousTab: $previousTab)
         }
         .ignoresSafeArea(edges: .bottom)
+        .onChange(of: selectedTab) { _, newTab in
+            loadedTabs.insert(newTab)
+        }
     }
 
     @ViewBuilder
     private func tabContent(for index: Int) -> some View {
         let isActive = selectedTab == index
         Group {
-            switch index {
-            case 0: DashboardView().environmentObject(challenge)
-            case 1: VaultView().environmentObject(challenge)
-            case 2: JournalView().environmentObject(challenge)
-            default: SettingsView().environmentObject(challenge)
+            if loadedTabs.contains(index) {
+                switch index {
+                case 0: DashboardView().environmentObject(challenge)
+                case 1: VaultView().environmentObject(challenge)
+                case 2: JournalView().environmentObject(challenge)
+                default: SettingsView().environmentObject(challenge)
+                }
             }
         }
         .opacity(isActive ? 1 : 0)
@@ -79,7 +85,7 @@ private struct FloatingTabBar: View {
             }
             .padding(.top, 10)
             .padding(.bottom, 30)
-            .background(Color(hex: "070707").opacity(0.96))
+            .background(Color.centsauraDarkBg.opacity(0.96))
         }
     }
 }
@@ -116,7 +122,7 @@ private struct TabBarButton: View {
 
                     Image(systemName: item.icon)
                         .font(.system(size: isActive ? 19 : 18, weight: isActive ? .bold : .regular))
-                        .foregroundColor(isActive ? .centsauraCoral : Color(hex: "4A4542"))
+                        .foregroundColor(isActive ? .centsauraCoral : .centsauraTextSecondary.opacity(0.55))
                         .scaleEffect(isActive ? 1.05 : 1.0)
                 }
                 .frame(width: 46, height: 30)
@@ -124,7 +130,7 @@ private struct TabBarButton: View {
 
                 Text(item.label)
                     .font(.system(size: 10, weight: isActive ? .semibold : .regular, design: .rounded))
-                    .foregroundColor(isActive ? .centsauraCoral : Color(hex: "3E3A38"))
+                    .foregroundColor(isActive ? .centsauraCoral : .centsauraTextSecondary.opacity(0.45))
             }
             .frame(maxWidth: .infinity)
         }

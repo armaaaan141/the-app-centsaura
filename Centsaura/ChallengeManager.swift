@@ -130,11 +130,15 @@ class ChallengeManager: ObservableObject {
     private let kBypassLog             = "bypass_log"
 
     init() {
-        loadFromDefaults()
+        loadPrimitivesFromDefaults()
         checkWeeklyReset()
         checkDayRollover()
         pickRandomChallenge()
         seedDevMessages()
+        // Defer JSON array decodes to after first render — keeps launch synchronous path fast
+        DispatchQueue.main.async { [weak self] in
+            self?.decodeStoredArrays()
+        }
     }
 
     // ── Punishment Deadline ───────────────────────────────────
@@ -632,7 +636,8 @@ class ChallengeManager: ObservableObject {
         }
     }
 
-    func loadFromDefaults() {
+    // Fast path — primitives only, no JSON decode. Called synchronously in init().
+    private func loadPrimitivesFromDefaults() {
         challengeActive    = defaults.bool(forKey: kChallengeActive)
         challengeStartDate = defaults.object(forKey: kStartDate) as? Date
         currentStreak      = defaults.integer(forKey: kCurrentStreak)
@@ -648,7 +653,18 @@ class ChallengeManager: ObservableObject {
         userGoal              = defaults.string(forKey: kUserGoal) ?? ""
         userName              = defaults.string(forKey: kUserName) ?? ""
         completionScreenSeen  = defaults.bool(forKey: kCompletionScreenSeen)
+        accessibilityMode     = defaults.bool(forKey: kAccessibilityMode)
+        hourlyWage            = defaults.double(forKey: kHourlyWage) == 0 ? 15.0 : defaults.double(forKey: kHourlyWage)
+        graceDaysRemaining    = defaults.object(forKey: kGraceDaysRemaining) != nil ? defaults.integer(forKey: kGraceDaysRemaining) : 1
+        emergencyPauseUsed    = defaults.bool(forKey: kEmergencyPauseUsed)
+        emergencyPauseEnd     = defaults.object(forKey: kEmergencyPauseEnd) as? Date
+        day31Shown            = defaults.bool(forKey: kDay31Shown)
+        lastBypassDate        = defaults.object(forKey: kLastBypassDate) as? Date
+        weeklyBypassAttempts  = defaults.integer(forKey: kWeeklyBypassAttempts)
+    }
 
+    // Slow path — JSON array decodes. Deferred to after first render via DispatchQueue.main.async.
+    private func decodeStoredArrays() {
         if let data = defaults.data(forKey: kJournalEntries),
            let entries = try? JSONDecoder().decode([JournalEntry].self, from: data) {
             journalEntries = entries
@@ -657,12 +673,6 @@ class ChallengeManager: ObservableObject {
            let notifications = try? JSONDecoder().decode([AppNotification].self, from: data) {
             appNotifications = notifications
         }
-        accessibilityMode   = defaults.bool(forKey: kAccessibilityMode)
-        hourlyWage          = defaults.double(forKey: kHourlyWage) == 0 ? 15.0 : defaults.double(forKey: kHourlyWage)
-        graceDaysRemaining  = defaults.object(forKey: kGraceDaysRemaining) != nil ? defaults.integer(forKey: kGraceDaysRemaining) : 1
-        emergencyPauseUsed  = defaults.bool(forKey: kEmergencyPauseUsed)
-        emergencyPauseEnd   = defaults.object(forKey: kEmergencyPauseEnd) as? Date
-        day31Shown          = defaults.bool(forKey: kDay31Shown)
         if let data = defaults.data(forKey: kBypassJournalEntries),
            let entries = try? JSONDecoder().decode([BypassJournalEntry].self, from: data) {
             bypassJournalEntries = entries
@@ -671,12 +681,15 @@ class ChallengeManager: ObservableObject {
            let items = try? JSONDecoder().decode([VaultItem].self, from: data) {
             vaultItems = items
         }
-        lastBypassDate = defaults.object(forKey: kLastBypassDate) as? Date
-        weeklyBypassAttempts = defaults.integer(forKey: kWeeklyBypassAttempts)
         if let data = defaults.data(forKey: kBypassLog),
            let timestamps = try? JSONDecoder().decode([Date].self, from: data) {
             bypassTimestamps = timestamps
         }
+    }
+
+    func loadFromDefaults() {
+        loadPrimitivesFromDefaults()
+        decodeStoredArrays()
     }
 }
 

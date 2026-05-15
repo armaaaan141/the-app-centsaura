@@ -30,7 +30,7 @@ struct JournalView: View {
                                 .coralGlow()
                             Image(systemName: "plus")
                                 .font(.system(size: 17, weight: .bold))
-                                .foregroundColor(Color(hex: "1A1A1A"))
+                                .foregroundColor(Color.centsauraTextInverted)
                         }
                     }
                 }
@@ -161,7 +161,7 @@ struct NewJournalEntrySheet: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 24))
-                            .foregroundColor(Color(hex: "3A3836"))
+                            .foregroundColor(Color.centsauraTextSecondary.opacity(0.45))
                     }
                 }
 
@@ -219,7 +219,7 @@ struct NewJournalEntrySheet: View {
                                         )
                                     Text("\(i)")
                                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                                        .foregroundColor(i <= temptation ? Color(hex: "1A1A1A") : .centsauraTextSecondary)
+                                        .foregroundColor(i <= temptation ? Color.centsauraTextInverted : .centsauraTextSecondary)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 44)

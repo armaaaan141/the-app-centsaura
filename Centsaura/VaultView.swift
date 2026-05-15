@@ -129,14 +129,14 @@ struct VaultView: View {
                                     .overlay(Circle().stroke(Color.centsauraDivider, lineWidth: 1))
                                 Image(systemName: "archivebox")
                                     .font(.system(size: 32))
-                                    .foregroundColor(Color(hex: "2E2A28"))
+                                    .foregroundColor(.centsauraTextSecondary.opacity(0.30))
                             }
                             Text("Your vault is empty")
                                 .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                .foregroundColor(Color(hex: "3A3836"))
+                                .foregroundColor(.centsauraTextSecondary.opacity(0.40))
                             Text("Next time you feel the urge to buy something, add it here instead of opening a blocked app.")
                                 .font(.system(size: 13, design: .rounded))
-                                .foregroundColor(Color(hex: "2E2A28"))
+                                .foregroundColor(.centsauraTextSecondary.opacity(0.30))
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 32)
                         }
@@ -266,7 +266,7 @@ private struct LockedVaultRow: View {
                     .overlay(Circle().stroke(Color.centsauraDivider, lineWidth: 1))
                 Image(systemName: "lock.fill")
                     .font(.system(size: 18))
-                    .foregroundColor(Color(hex: "4A4542"))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.55))
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -280,7 +280,7 @@ private struct LockedVaultRow: View {
                 }
                 Text(formatted(item.timeUntilUnlock))
                     .font(.system(size: 12, design: .rounded))
-                    .foregroundColor(Color(hex: "4A4542"))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.55))
             }
             Spacer()
 
@@ -322,7 +322,7 @@ private struct DecidedVaultRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundColor(Color(hex: "4A4542"))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.55))
                 HStack(spacing: 6) {
                     Text(dismissed ? "Dismissed" : "Bought")
                         .font(.system(size: 12, design: .rounded))
@@ -337,7 +337,7 @@ private struct DecidedVaultRow: View {
             if item.estimatedCost > 0 {
                 Text("$\(String(format: "%.0f", item.estimatedCost))")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundColor(Color(hex: "3A3836"))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.4))
                     .strikethrough(dismissed, color: Color(hex: "34C759").opacity(0.6))
             }
         }
@@ -369,7 +369,7 @@ struct AddVaultItemView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 24))
-                            .foregroundColor(Color(hex: "3A3836"))
+                            .foregroundColor(Color.centsauraTextSecondary.opacity(0.45))
                     }
                 }
                 .padding(.top, 28)
@@ -462,7 +462,7 @@ struct VaultDecisionView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 24))
-                            .foregroundColor(Color(hex: "3A3836"))
+                            .foregroundColor(Color.centsauraTextSecondary.opacity(0.45))
                     }
                 }
                 .padding(.top, 28)
@@ -496,7 +496,7 @@ struct VaultDecisionView: View {
                                 Text("I don't need it — Dismiss")
                                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                             }
-                            .foregroundColor(Color(hex: "1A1A1A"))
+                            .foregroundColor(.centsauraTextInverted)
                             .frame(maxWidth: .infinity)
                             .frame(height: 56)
                             .background(Color(hex: "34C759"))

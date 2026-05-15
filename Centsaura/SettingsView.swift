@@ -52,7 +52,7 @@ struct SettingsView: View {
                                 .coralGlow()
                             Text("\(challenge.auraLevel)")
                                 .font(.system(size: 22, weight: .black, design: .rounded))
-                                .foregroundColor(Color(hex: "1A1A1A"))
+                                .foregroundColor(Color.centsauraTextInverted)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(challenge.auraTitle)
@@ -367,7 +367,7 @@ struct SettingsView: View {
                                             Text("Activate Emergency Pause")
                                                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                                         }
-                                        .foregroundColor(Color(hex: "1A1A1A"))
+                                        .foregroundColor(Color.centsauraTextInverted)
                                         .frame(maxWidth: .infinity)
                                         .frame(height: 46)
                                         .background(pauseUnlocked ? Color.orange : Color.centsauraDivider)
@@ -543,7 +543,7 @@ struct SettingsView: View {
                             Text(savedFeedback ? "Saved!" : "Save Settings")
                                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                         }
-                        .foregroundColor(Color(hex: "1A1A1A"))
+                        .foregroundColor(Color.centsauraTextInverted)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
                         .background(LinearGradient(colors: [.centsauraCoral, .centsauraCoralDeep], startPoint: .leading, endPoint: .trailing))
@@ -648,7 +648,7 @@ struct SettingsView: View {
                         Button { challenge.devSkipToDay(day) } label: {
                             Text("D\(day)")
                                 .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundColor(challenge.currentDay == day ? Color(hex: "1A1A1A") : .orange)
+                                .foregroundColor(challenge.currentDay == day ? Color.centsauraTextInverted : .orange)
                                 .padding(.horizontal, 8).padding(.vertical, 6)
                                 .background(challenge.currentDay == day ? Color.orange : Color.orange.opacity(0.12))
                                 .cornerRadius(8)

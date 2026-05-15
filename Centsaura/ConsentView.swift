@@ -34,7 +34,7 @@ struct ConsentView: View {
                             .font(.system(size: 28, weight: .black, design: .rounded))
                             .foregroundColor(.centsauraTextPrimary)
 
-                        Text("Centsaura needs a few permissions to work. Please read and agree to each one before continuing WE DONT WANT ANY PERSONAL DATA WE HAVE NO NEED FOR IT.")
+                        Text("Centsaura needs a few permissions to work. Please read and agree to each one before continuing.")
                             .font(.system(size: 15, design: .rounded))
                             .foregroundColor(.centsauraTextSecondary)
                             .multilineTextAlignment(.center)
@@ -47,21 +47,21 @@ struct ConsentView: View {
                         ConsentCard(
                             icon: "camera.fill",
                             title: "Camera Access",
-                            decloration: "Centsaura uses your camera to count push-up and sit-up reps in real time using on-device body pose detection. No video is ever recorded, saved, or transmitted. All processing happens entirely on your device.",
+                            declaration: "Centsaura uses your camera to count push-up and sit-up reps in real time using on-device body pose detection. No video is ever recorded, saved, or transmitted. All processing happens entirely on your device.",
                             agreed: $cameraAgreed
                         )
 
                         ConsentCard(
                             icon: "lock.shield.fill",
                             title: "Screen Time & App Blocking",
-                            decloration: "Centsaura uses Apple's Family Controls framework to block shopping apps at the system level. This grants Centsaura the ability to restrict access to selected apps and prevent their reinstallation for the duration of the 30-day challenge.",
+                            declaration: "Centsaura uses Apple's Family Controls framework to block shopping apps at the system level. This grants Centsaura the ability to restrict access to selected apps and prevent their reinstallation for the duration of the 30-day challenge.",
                             agreed: $screenTimeAgreed
                         )
 
                         ConsentCard(
                             icon: "internaldrive.fill",
                             title: "Local Data Storage",
-                            decloration: "Centsaura stores your streak, bypass count, journal entries, and settings locally on your device using a shared App Group. This data never leaves your device and is never shared with third parties, sold, or used for advertising.",
+                            declaration: "Centsaura stores your streak, bypass count, journal entries, and settings locally on your device using a shared App Group. This data never leaves your device and is never shared with third parties, sold, or used for advertising.",
                             agreed: $dataAgreed
                         )
 
@@ -122,7 +122,7 @@ struct ConsentView: View {
 // MARK: - Consent Card
 struct ConsentCard : View { let icon: String
     let title: String
-    let decloration: String
+    let declaration: String
     @Binding var agreed: Bool
 
     var body: some View {
@@ -142,7 +142,7 @@ struct ConsentCard : View { let icon: String
                 Spacer()
             }
 
-            Text(decloration)
+            Text(declaration)
                 .font(.system(size: 13, design: .rounded))
                 .foregroundColor(.centsauraTextSecondary)
                 .lineSpacing(4)
@@ -166,7 +166,7 @@ struct ConsentCard : View { let icon: String
                         if agreed {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(Color(hex: "1A1A1A"))
+                                .foregroundColor(.centsauraTextInverted)
                         }
                     }
                     Text(agreed ? "I understand and agree" : "I have read and understand this")

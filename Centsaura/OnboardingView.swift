@@ -48,7 +48,7 @@ struct OnboardingView: View {
                 HStack(spacing: 6) {
                     ForEach(0..<totalPages, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 999)
-                            .fill(i == currentPage ? Color.centsauraCoral : Color(hex: "262220"))
+                            .fill(i == currentPage ? Color.centsauraCoral : Color.centsauraDivider)
                             .frame(width: i == currentPage ? 22 : 5, height: 5)
                             .shadow(color: i == currentPage ? Color.centsauraCoral.opacity(0.5) : .clear, radius: 4)
                             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: currentPage)

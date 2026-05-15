@@ -61,13 +61,13 @@ struct DashboardView: View {
         ZStack {
             Color.centsauraBackground.ignoresSafeArea()
 
-            // Ambient coral bloom
-            Circle()
-                .fill(Color.centsauraCoral.opacity(0.07))
-                .frame(width: 220, height: 220)
-                .blur(radius: 50)
-                .offset(x: 120, y: -110)
-                .ignoresSafeArea()
+            // Full-bleed coral hero gradient — edge to edge from top of screen
+            LinearGradient(
+                colors: [Color.centsauraCoral.opacity(0.13), Color.clear],
+                startPoint: .top,
+                endPoint: UnitPoint(x: 0.5, y: 0.42)
+            )
+            .ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
@@ -98,7 +98,7 @@ struct DashboardView: View {
                                             .foregroundColor(
                                                 challenge.unreadNotificationCount > 0
                                                     ? .centsauraCoral
-                                                    : Color(hex: "4A4542")
+                                                    : .centsauraTextSecondary.opacity(0.55)
                                             )
                                     }
                                     if challenge.unreadNotificationCount > 0 {
@@ -173,9 +173,6 @@ struct DashboardView: View {
                                 RoundedRectangle(cornerRadius: 24)
                                     .stroke(Color.centsauraCoral.opacity(0.14), lineWidth: 1)
                             )
-
-                        CentsauraGradients.coralRadial
-                            .clipShape(RoundedRectangle(cornerRadius: 24))
 
                         VStack(spacing: 16) {
                             HStack {
@@ -258,7 +255,7 @@ struct DashboardView: View {
                                 .coralGlow()
                             Text("\(challenge.auraLevel)")
                                 .font(.system(size: 20, weight: .black, design: .rounded))
-                                .foregroundColor(Color(hex: "1A1A1A"))
+                                .foregroundColor(.centsauraTextInverted)
                         }
 
                         VStack(alignment: .leading, spacing: 5) {
@@ -350,7 +347,7 @@ private struct DayPill: View {
                 .fill(
                     state == .past   ? Color.centsauraCoral.opacity(0.20) :
                     state == .active ? Color.centsauraCoral.opacity(pulse ? 0.28 : 0.12) :
-                                       Color(hex: "161616")
+                                       Color.centsauraCardBg
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
@@ -414,7 +411,7 @@ struct NotificationInboxView: View {
                     Button { dismiss() } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 24))
-                            .foregroundColor(Color(hex: "3A3836"))
+                            .foregroundColor(.centsauraTextSecondary.opacity(0.45))
                     }
                 }
                 .padding(.horizontal, 24)
@@ -431,7 +428,7 @@ struct NotificationInboxView: View {
                                 .overlay(Circle().stroke(Color.centsauraDivider, lineWidth: 1))
                             Image(systemName: "bell.slash")
                                 .font(.system(size: 28))
-                                .foregroundColor(Color(hex: "3A3836"))
+                                .foregroundColor(.centsauraTextSecondary.opacity(0.45))
                         }
                         Text("No notifications yet")
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -510,7 +507,7 @@ struct NotificationRow: View {
                     .lineSpacing(2)
                 Text(timeAgo(notification.date))
                     .font(.system(size: 11, design: .rounded))
-                    .foregroundColor(Color(hex: "3A3836"))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.45))
                     .padding(.top, 2)
             }
         }
