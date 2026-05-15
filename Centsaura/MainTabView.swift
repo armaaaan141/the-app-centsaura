@@ -3,34 +3,41 @@ import SwiftUI
 struct MainTabView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @State private var selectedTab = 0
+    @State private var previousTab = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.centsauraBackground.ignoresSafeArea()
 
-            TabView(selection: $selectedTab) {
-                DashboardView()
-                    .environmentObject(challenge)
-                    .tag(0)
-
-                VaultView()
-                    .environmentObject(challenge)
-                    .tag(1)
-
-                JournalView()
-                    .environmentObject(challenge)
-                    .tag(2)
-
-                SettingsView()
-                    .environmentObject(challenge)
-                    .tag(3)
+            // Custom paged content with fade + slide transition
+            ZStack {
+                tabContent(for: 0)
+                tabContent(for: 1)
+                tabContent(for: 2)
+                tabContent(for: 3)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
 
-            // Custom tab bar
-            FloatingTabBar(selectedTab: $selectedTab)
+            FloatingTabBar(selectedTab: $selectedTab, previousTab: $previousTab)
         }
         .ignoresSafeArea(edges: .bottom)
+    }
+
+    @ViewBuilder
+    private func tabContent(for index: Int) -> some View {
+        let isActive = selectedTab == index
+        Group {
+            switch index {
+            case 0: DashboardView().environmentObject(challenge)
+            case 1: VaultView().environmentObject(challenge)
+            case 2: JournalView().environmentObject(challenge)
+            default: SettingsView().environmentObject(challenge)
+            }
+        }
+        .opacity(isActive ? 1 : 0)
+        .offset(y: isActive ? 0 : 12)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: selectedTab)
+        .allowsHitTesting(isActive)
+        .zIndex(isActive ? 1 : 0)
     }
 }
 
@@ -51,10 +58,10 @@ private let tabItems: [TabItem] = [
 
 private struct FloatingTabBar: View {
     @Binding var selectedTab: Int
+    @Binding var previousTab: Int
 
     var body: some View {
         VStack(spacing: 0) {
-            // Hairline separator
             Rectangle()
                 .fill(
                     LinearGradient(
@@ -67,7 +74,7 @@ private struct FloatingTabBar: View {
 
             HStack(spacing: 0) {
                 ForEach(tabItems, id: \.index) { item in
-                    TabBarButton(item: item, selectedTab: $selectedTab)
+                    TabBarButton(item: item, selectedTab: $selectedTab, previousTab: $previousTab)
                 }
             }
             .padding(.top, 10)
@@ -82,18 +89,20 @@ private struct FloatingTabBar: View {
 private struct TabBarButton: View {
     let item: TabItem
     @Binding var selectedTab: Int
+    @Binding var previousTab: Int
 
     private var isActive: Bool { selectedTab == item.index }
 
     var body: some View {
         Button {
+            guard selectedTab != item.index else { return }
+            previousTab = selectedTab
             withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
                 selectedTab = item.index
             }
         } label: {
             VStack(spacing: 5) {
                 ZStack {
-                    // Active pill indicator
                     if isActive {
                         RoundedRectangle(cornerRadius: 10)
                             .fill(Color.centsauraCoral.opacity(0.14))

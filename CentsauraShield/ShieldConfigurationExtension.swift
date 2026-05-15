@@ -12,21 +12,21 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private let kWeeklyUnlocks = "weekly_unlock_count"
     private let kUserGoal = "user_goal"
 
-    // MARK: - App Token
+    // MARK: - App
 
-    func configuration(shielding application: ApplicationToken) -> ShieldConfiguration {
+    override func configuration(shielding application: Application) -> ShieldConfiguration {
         buildShield()
     }
 
-    // MARK: - App Category Token
+    // MARK: - App Category
 
-    func configuration(shielding applicationCategory: ActivityCategoryToken) -> ShieldConfiguration {
+    override func configuration(shielding applicationCategory: ActivityCategory) -> ShieldConfiguration {
         buildShield()
     }
 
-    // MARK: - Web Domain Token
+    // MARK: - Web Domain
 
-    func configuration(shielding webDomain: WebDomainToken) -> ShieldConfiguration {
+    override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
         buildShield()
     }
 

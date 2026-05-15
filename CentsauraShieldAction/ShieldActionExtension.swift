@@ -4,28 +4,28 @@ import Foundation
 
 class ShieldActionExtension: ShieldActionDelegate {
 
-    // MARK: - App token
+    // MARK: - App
     override func handle(
         action: ShieldAction,
-        for application: ApplicationToken,
+        for application: Application,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         handleShieldAction(action: action, completionHandler: completionHandler)
     }
 
-    // MARK: - Web domain token
+    // MARK: - Web domain
     override func handle(
         action: ShieldAction,
-        for webDomain: WebDomainToken,
+        for webDomain: WebDomain,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         handleShieldAction(action: action, completionHandler: completionHandler)
     }
 
-    // MARK: - App category token
+    // MARK: - App category
     override func handle(
         action: ShieldAction,
-        for applicationCategory: ActivityCategoryToken,
+        for applicationCategory: ActivityCategory,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         handleShieldAction(action: action, completionHandler: completionHandler)
