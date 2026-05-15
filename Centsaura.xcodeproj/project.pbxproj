@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		SU000000000000000003SU /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = SU000000000000000002SU /* Supabase */; };
 		AA000000000000000072AA /* CentsauraMonitor.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000001AA /* CentsauraMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AA000000000000000073AA /* CentsauraShieldAction.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000002AA /* CentsauraShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AA000000000000000074AA /* CentsauraShield.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -151,6 +152,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				SU000000000000000003SU /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,6 +271,7 @@
 			);
 			name = Centsaura;
 			packageProductDependencies = (
+				SU000000000000000002SU /* Supabase */,
 			);
 			productName = Centsaura;
 			productReference = D032EF2A2FAD7B7F00B453EE /* Centsaura.app */;
@@ -307,6 +310,9 @@
 			);
 			mainGroup = D032EF212FAD7B7F00B453EE;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				SU000000000000000001SU /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D032EF2B2FAD7B7F00B453EE /* Products */;
 			projectDirPath = "";
@@ -775,6 +781,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		SU000000000000000001SU /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		SU000000000000000002SU /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = SU000000000000000001SU /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = D032EF222FAD7B7F00B453EE /* Project object */;
 }
