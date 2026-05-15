@@ -1,0 +1,118 @@
+<!--
+  CENTSAURA — Supabase "Confirm signup" email template
+  ------------------------------------------------------
+  Where to paste this:
+    https://supabase.com/dashboard/project/kdcxrjlhpkbvofvwgnoo/auth/templates
+    → Select "Confirm signup" → delete the default body → paste this entire file → Save.
+
+  Recommended Subject line:
+    Your Centsaura verification code: {{ .Token }}
+
+  This template uses {{ .Token }} (the 6-digit OTP code) instead of {{ .ConfirmationURL }}
+  so users type the code into the in-app verification boxes.
+-->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Verify your Centsaura account</title>
+</head>
+<body style="margin:0;padding:0;background-color:#000000;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Rounded','Segoe UI',Roboto,sans-serif;color:#F0EBE8;">
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#000000;padding:40px 20px;">
+    <tr>
+      <td align="center">
+
+        <!-- Card -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:linear-gradient(180deg,#0A0A0A 0%,#111111 100%);border:1px solid #252525;border-radius:24px;overflow:hidden;">
+
+          <!-- Top accent bar -->
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#FF7A00 0%,#CC5500 100%);"></td>
+          </tr>
+
+          <!-- Logo + Brand -->
+          <tr>
+            <td align="center" style="padding:48px 40px 24px 40px;">
+              <div style="display:inline-block;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 35% 28%, #FFA347 0%, #FF7A00 50%, #CC5500 100%);box-shadow:0 0 40px rgba(255,122,0,0.4);"></div>
+              <p style="margin:20px 0 0 0;color:#FF7A00;font-size:11px;font-weight:900;letter-spacing:4px;text-transform:uppercase;">CENTSAURA</p>
+              <p style="margin:6px 0 0 0;color:#857D7A;font-size:11px;letter-spacing:2px;text-transform:uppercase;">Discipline. Daily.</p>
+            </td>
+          </tr>
+
+          <!-- Heading -->
+          <tr>
+            <td style="padding:24px 40px 8px 40px;">
+              <h1 style="margin:0;color:#F0EBE8;font-size:30px;font-weight:900;letter-spacing:-0.5px;line-height:1.2;text-align:center;">
+                Verify your email.
+              </h1>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:8px 40px 28px 40px;">
+              <p style="margin:0;color:#857D7A;font-size:15px;line-height:1.6;text-align:center;">
+                Use the code below to confirm your account and start your 30-day discipline challenge.
+              </p>
+            </td>
+          </tr>
+
+          <!-- OTP Code Box -->
+          <tr>
+            <td align="center" style="padding:0 40px 32px 40px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:rgba(255,122,0,0.08);border:1px solid rgba(255,122,0,0.25);border-radius:18px;">
+                <tr>
+                  <td style="padding:24px 36px;">
+                    <p style="margin:0 0 8px 0;color:#FF7A00;font-size:10px;font-weight:700;letter-spacing:2.5px;text-align:center;">YOUR CODE</p>
+                    <p style="margin:0;color:#FF7A00;font-size:42px;font-weight:900;letter-spacing:14px;text-align:center;font-family:'SF Mono',Menlo,Consolas,monospace;text-shadow:0 0 24px rgba(255,122,0,0.5);">
+                      {{ .Token }}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Helper text -->
+          <tr>
+            <td style="padding:0 40px 36px 40px;">
+              <p style="margin:0;color:#857D7A;font-size:13px;line-height:1.6;text-align:center;">
+                Open the Centsaura app and enter this code on the verification screen.<br />
+                This code expires in <strong style="color:#F0EBE8;">1 hour</strong>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Divider -->
+          <tr>
+            <td style="padding:0 40px;">
+              <div style="height:1px;background:linear-gradient(90deg,transparent,#252525,transparent);"></div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:24px 40px 36px 40px;">
+              <p style="margin:0 0 6px 0;color:#857D7A;font-size:12px;line-height:1.6;text-align:center;">
+                Didn't sign up for Centsaura? You can safely ignore this email.
+              </p>
+              <p style="margin:0;color:#3A3836;font-size:11px;line-height:1.6;text-align:center;">
+                © Centsaura · Build better habits.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+        <!-- Bottom subtle text -->
+        <p style="margin:24px 0 0 0;color:#3A3836;font-size:10px;letter-spacing:1px;text-align:center;">
+          SENT TO {{ .Email }}
+        </p>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>
