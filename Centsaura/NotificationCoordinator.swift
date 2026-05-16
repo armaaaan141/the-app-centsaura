@@ -25,6 +25,7 @@ private let notificationCoordinator = NotificationCoordinator()
 struct CentsauraApp: App {
     @StateObject private var challenge = ChallengeManager.shared
     @StateObject private var blocking = BlockingManager.shared
+    @StateObject private var auth = AuthManager.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashDone = false
     @State private var showPunishment = false
@@ -59,6 +60,7 @@ struct CentsauraApp: App {
                 ContentView()
                     .environmentObject(challenge)
                     .environmentObject(blocking)
+                    .environmentObject(auth)
                     .preferredColorScheme(.dark)
                     .sheet(isPresented: $showPunishment) {
                         UnlockView()

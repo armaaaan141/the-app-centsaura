@@ -5,7 +5,7 @@ import Foundation
 class ShieldActionExtension: ShieldActionDelegate {
 
     // MARK: - App
-    override func handle(
+    func handle(
         action: ShieldAction,
         for application: Application,
         completionHandler: @escaping (ShieldActionResponse) -> Void
@@ -14,7 +14,7 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     // MARK: - Web domain
-    override func handle(
+    func handle(
         action: ShieldAction,
         for webDomain: WebDomain,
         completionHandler: @escaping (ShieldActionResponse) -> Void
@@ -23,7 +23,7 @@ class ShieldActionExtension: ShieldActionDelegate {
     }
 
     // MARK: - App category
-    override func handle(
+    func handle(
         action: ShieldAction,
         for applicationCategory: ActivityCategory,
         completionHandler: @escaping (ShieldActionResponse) -> Void

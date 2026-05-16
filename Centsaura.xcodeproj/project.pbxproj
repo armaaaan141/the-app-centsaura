@@ -7,9 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AA000000000000000072AA /* CentsauraMonitor.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000001AA /* CentsauraMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		AA000000000000000073AA /* CentsauraShieldAction.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000002AA /* CentsauraShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		AA000000000000000074AA /* CentsauraShield.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000072AA /* CentsauraMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000001AA /* CentsauraMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000073AA /* CentsauraShieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000002AA /* CentsauraShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA000000000000000074AA /* CentsauraShield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D032EF422FAD7B8000B453EE /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = D032EF412FAD7B8000B453EE /* Supabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -37,17 +38,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		AA000000000000000071AA /* Embed App Extensions */ = {
+		AA000000000000000071AA /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				AA000000000000000072AA /* CentsauraMonitor.appex in Embed App Extensions */,
-				AA000000000000000073AA /* CentsauraShieldAction.appex in Embed App Extensions */,
-				AA000000000000000074AA /* CentsauraShield.appex in Embed App Extensions */,
+				AA000000000000000072AA /* CentsauraMonitor.appex in Embed Foundation Extensions */,
+				AA000000000000000073AA /* CentsauraShieldAction.appex in Embed Foundation Extensions */,
+				AA000000000000000074AA /* CentsauraShield.appex in Embed Foundation Extensions */,
 			);
-			name = "Embed App Extensions";
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -151,6 +152,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D032EF422FAD7B8000B453EE /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,7 +257,7 @@
 				D032EF262FAD7B7F00B453EE /* Sources */,
 				D032EF272FAD7B7F00B453EE /* Frameworks */,
 				D032EF282FAD7B7F00B453EE /* Resources */,
-				AA000000000000000071AA /* Embed App Extensions */,
+				AA000000000000000071AA /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
@@ -269,6 +271,7 @@
 			);
 			name = Centsaura;
 			packageProductDependencies = (
+				D032EF412FAD7B8000B453EE /* Supabase */,
 			);
 			productName = Centsaura;
 			productReference = D032EF2A2FAD7B7F00B453EE /* Centsaura.app */;
@@ -282,7 +285,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2640;
-				LastUpgradeCheck = 2640;
+				LastUpgradeCheck = 2650;
 				TargetAttributes = {
 					AA000000000000000031AA = {
 						CreatedOnToolsVersion = 26.4.1;
@@ -307,6 +310,9 @@
 			);
 			mainGroup = D032EF212FAD7B7F00B453EE;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D0A370952FB81ABE0021D586 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D032EF2B2FAD7B7F00B453EE /* Products */;
 			projectDirPath = "";
@@ -408,7 +414,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraMonitor/CentsauraMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraMonitor/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -431,7 +436,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraMonitor/CentsauraMonitor.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraMonitor/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -454,7 +458,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraShieldAction/CentsauraShieldAction.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraShieldAction/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -477,7 +480,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraShieldAction/CentsauraShieldAction.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraShieldAction/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -500,7 +502,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraShield/CentsauraShield.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraShield/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -523,7 +524,6 @@
 				CODE_SIGN_ENTITLEMENTS = CentsauraShield/CentsauraShield.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = CentsauraShield/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -547,7 +547,6 @@
 				CODE_SIGN_ENTITLEMENTS = Centsaura/Centsaura.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Centsaura/Info.plist;
@@ -581,7 +580,6 @@
 				CODE_SIGN_ENTITLEMENTS = Centsaura/Centsaura.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Centsaura/Info.plist;
@@ -642,6 +640,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -665,6 +664,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -705,6 +705,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = TC938VF7WT;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -721,6 +722,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -775,6 +777,33 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D032EF402FAD7B8000B453EE /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+		D0A370952FB81ABE0021D586 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D032EF412FAD7B8000B453EE /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D032EF402FAD7B8000B453EE /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = D032EF222FAD7B7F00B453EE /* Project object */;
 }

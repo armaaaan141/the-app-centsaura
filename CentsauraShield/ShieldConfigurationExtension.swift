@@ -20,7 +20,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     // MARK: - App Category
 
-    override func configuration(shielding applicationCategory: ActivityCategory) -> ShieldConfiguration {
+    func configuration(shielding applicationCategory: ActivityCategory) -> ShieldConfiguration {
         buildShield()
     }
 
