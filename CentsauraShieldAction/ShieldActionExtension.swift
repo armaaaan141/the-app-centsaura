@@ -4,6 +4,8 @@ import Foundation
 
 class ShieldActionExtension: ShieldActionDelegate {
 
+    private let defaults = UserDefaults(suiteName: "group.serenity.centsaura") ?? .standard
+
     // MARK: - App
     func handle(
         action: ShieldAction,
@@ -36,33 +38,25 @@ class ShieldActionExtension: ShieldActionDelegate {
         action: ShieldAction,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
-        // On primary button tap, fire the notification from here — ShieldAction extensions
-        // can post local notifications; ShieldConfiguration extensions cannot.
-        // punishment_pending was already written to shared UserDefaults by
-        // ShieldConfigurationExtension when the shield first appeared.
         if action == .primaryButtonPressed {
+            // Mark punishment as pending so the main app shows the challenge sheet
+            // when it comes to the foreground. Only set the deadline once per cycle.
+            defaults.set(true, forKey: "punishment_pending")
+            if defaults.object(forKey: "punishment_deadline") == nil {
+                defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
+            }
+            defaults.synchronize()
+
+            // Fire a notification so the user sees a banner even if they don't
+            // open Centsaura right away. The category is registered by the main app.
             schedulePunishmentNotification()
         }
         // .close keeps the app blocked and returns to home screen.
-        // .defer would temporarily ALLOW access — never use that.
         completionHandler(.close)
     }
 
     private func schedulePunishmentNotification() {
         let center = UNUserNotificationCenter.current()
-
-        let openAction = UNNotificationAction(
-            identifier: "OPEN_CHALLENGE",
-            title: "Open Challenge",
-            options: [.foreground]
-        )
-        let category = UNNotificationCategory(
-            identifier: "CENTSAURA_PUNISHMENT",
-            actions: [openAction],
-            intentIdentifiers: [],
-            options: []
-        )
-        center.setNotificationCategories([category])
 
         let content = UNMutableNotificationContent()
         content.title = "Punishment Pending"

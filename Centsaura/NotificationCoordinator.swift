@@ -88,7 +88,7 @@ struct CentsauraApp: App {
                             showPunishment = true
                         }
                     }
-                    .onChange(of: scenePhase) { phase in
+                    .onChange(of: scenePhase) { _, phase in
                         // Re-check every time the app comes back to foreground —
                         // onAppear doesn't re-fire when switching back from a blocked app
                         if phase == .active {
@@ -140,29 +140,27 @@ struct CentsauraApp: App {
     // MARK: - Punishment Pending Check
 
     private func checkPunishmentPending() {
-        // Check if a deadline has already expired (user ignored the punishment)
+        // Deadline expired without completing — reset streak; handleExpiredPunishment clears the flag.
         if challenge.punishmentDeadlineExpired {
             challenge.handleExpiredPunishment()
-            appGroupDefaults?.set(false, forKey: "punishment_pending")
-            appGroupDefaults?.synchronize()
             showDeadlineExpiredAlert = true
             return
         }
 
         guard appGroupDefaults?.bool(forKey: "punishment_pending") == true else { return }
 
-        // Clear the flag BEFORE showing the sheet so a force-kill mid-punishment
-        // doesn't re-trigger it on next cold launch
-        appGroupDefaults?.set(false, forKey: "punishment_pending")
-        appGroupDefaults?.synchronize()
+        // Don't re-show or re-log if the sheet is already on screen.
+        guard !showPunishment else { return }
 
-        // Log to in-app inbox so the user can see their history
-        challenge.addNotification(AppNotification(
-            title: "Punishment Pending",
-            body: "You tried to open a blocked app. Complete your challenge to clear this.",
-            date: Date(),
-            category: .punishment
-        ))
+        // Log once per punishment cycle — clearPunishmentNotifications() wipes this on completion.
+        if !challenge.appNotifications.contains(where: { $0.category == .punishment }) {
+            challenge.addNotification(AppNotification(
+                title: "Punishment Pending",
+                body: "You tried to open a blocked app. Complete your challenge to clear this.",
+                date: Date(),
+                category: .punishment
+            ))
+        }
 
         showPunishment = true
     }

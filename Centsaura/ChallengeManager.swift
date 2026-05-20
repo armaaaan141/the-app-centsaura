@@ -178,6 +178,8 @@ class ChallengeManager: ObservableObject {
         if weeklyUnlockCount >= 10 { triggerHardBlock() }
         clearPunishmentDeadline()
         clearPunishmentNotifications()
+        defaults.set(false, forKey: "punishment_pending")
+        defaults.synchronize()
         addNotification(AppNotification(
             title: "Challenge failed",
             body: "You didn't complete your challenge within 3 hours. Your streak has been reset.",
@@ -419,6 +421,8 @@ class ChallengeManager: ObservableObject {
         }
         if weeklyUnlockCount >= 10 { triggerHardBlock() }
         pickRandomChallenge()
+        defaults.set(false, forKey: "punishment_pending")
+        defaults.synchronize()
         saveToDefaults()
     }
 

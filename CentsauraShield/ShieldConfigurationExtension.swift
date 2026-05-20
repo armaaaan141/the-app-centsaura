@@ -20,7 +20,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     // MARK: - App Category
 
-    func configuration(shielding applicationCategory: ActivityCategory) -> ShieldConfiguration {
+    override func configuration(shielding applicationCategory: ActivityCategory) -> ShieldConfiguration {
         buildShield()
     }
 
@@ -36,17 +36,6 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         let weeklyAttempts = defaults.integer(forKey: kWeeklyUnlocks)
         let userGoal = defaults.string(forKey: kUserGoal) ?? ""
         let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)
-
-        // Record the bypass attempt the moment the shield appears so punishment
-        // is logged even if the user presses home without tapping the button.
-        // The notification is fired from ShieldActionExtension (more capable context).
-        if defaults.bool(forKey: "punishment_pending") == false {
-            defaults.set(true, forKey: "punishment_pending")
-            if defaults.object(forKey: "punishment_deadline") == nil {
-                defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
-            }
-            defaults.synchronize()
-        }
 
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialDark,
