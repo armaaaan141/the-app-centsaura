@@ -1,6 +1,6 @@
 import SwiftUI
-import QuickPoseCore
-import QuickPoseSwiftUI
+import AVFoundation
+import Vision
 
 // MARK: - Unlock View
 // Random challenge assigned each attempt — completing it is the PUNISHMENT, not a reward
@@ -9,8 +9,8 @@ struct UnlockView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @Environment(\.dismiss) var dismiss
 
-    @State private var quickPose = QuickPose(sdkKey: QuickPoseConfig.apiKey)
-    @State private var overlayImage: UIImage? = nil
+    @State private var poseCounter: BodyPoseRepCounter? = nil
+    @State private var isCounterReady = false
     @State private var repCount: Int = 0
     @State private var repFeedback: String = "Get ready..."
     @State private var repIntensity: Double = 0.0
@@ -127,7 +127,8 @@ struct UnlockView: View {
             }
         }
         .onDisappear {
-            quickPose.stop()
+            poseCounter?.stop()
+            poseCounter = nil
             countdownTimer?.invalidate()
             wallSitTimer?.invalidate()
             breathTimer?.invalidate()
@@ -585,16 +586,17 @@ struct UnlockView: View {
         }
     }
 
-    // MARK: - Exercising (QuickPose camera-based rep detection)
+    // MARK: - Exercising (Vision body pose rep detection)
     var exercisingView: some View {
         ZStack(alignment: .top) {
-            QuickPoseCameraView(useFrontCamera: false, delegate: quickPose)
-                .ignoresSafeArea()
-            QuickPoseOverlayView(overlayImage: $overlayImage)
-                .ignoresSafeArea()
+            if isCounterReady, let counter = poseCounter {
+                CameraPreviewView(session: counter.session)
+                    .ignoresSafeArea()
+            } else {
+                Color.black.ignoresSafeArea()
+            }
 
             VStack(spacing: 0) {
-                // Rep counter HUD
                 VStack(spacing: 4) {
                     Text("\(repCount)")
                         .font(.system(size: 80, weight: .black, design: .rounded))
@@ -614,7 +616,6 @@ struct UnlockView: View {
 
                 Spacer()
 
-                // Status feedback + positioning guide
                 VStack(spacing: 8) {
                     Text(repFeedback)
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
@@ -638,8 +639,8 @@ struct UnlockView: View {
                 .padding(.bottom, 50)
             }
         }
-        .onAppear { startQuickPoseSession() }
-        .onDisappear { quickPose.stop() }
+        .onAppear { startPoseSession() }
+        .onDisappear { poseCounter?.stop(); poseCounter = nil; isCounterReady = false }
     }
 
     // MARK: - Wall Sit
@@ -1180,40 +1181,24 @@ struct UnlockView: View {
         return String(format: "%d:%02d", m, s)
     }
 
-    // MARK: - QuickPose Helpers
+    // MARK: - Pose Session
 
-    private var quickPoseFeature: QuickPose.Feature {
-        switch challenge.currentChallengeType {
-        case .pushups: return .fitness(.pushUps)
-        case .situps:  return .fitness(.sitUps)
-        case .squats:  return .fitness(.squats)
-        default:       return .fitness(.pushUps)
-        }
-    }
-
-    func startQuickPoseSession() {
+    func startPoseSession() {
         repCount = 0
         repFeedback = "Get in position..."
-        let feature = quickPoseFeature
-        quickPose.start(features: [feature], onFrame: { status, image, results, _, _ in
-            overlayImage = image
-            if let result = results[feature] {
-                let count = Int(result.value)
-                if count > repCount { repCount = count }
-                if !result.stringValue.isEmpty { repFeedback = result.stringValue }
+        let counter = BodyPoseRepCounter(
+            exercise: challenge.currentChallengeType,
+            targetReps: challenge.repsRequired,
+            onUpdate: { count, feedback in
+                self.repCount = count
+                self.repFeedback = feedback
+            },
+            onComplete: {
+                withAnimation { self.phase = .punishmentComplete }
             }
-            switch status {
-            case .noPersonFound:
-                repFeedback = "Position yourself in frame"
-            case .sdkValidationError:
-                repFeedback = "Camera error — check API key"
-            default:
-                if repFeedback.isEmpty { repFeedback = "\(repCount) / \(challenge.repsRequired)" }
-            }
-            if repCount >= challenge.repsRequired {
-                quickPose.stop()
-                withAnimation { phase = .punishmentComplete }
-            }
-        })
+        )
+        poseCounter = counter
+        isCounterReady = true
+        counter.start()
     }
 }

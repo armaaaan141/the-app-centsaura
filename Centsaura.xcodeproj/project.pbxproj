@@ -11,8 +11,6 @@
 		AA000000000000000073AA /* CentsauraShieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000002AA /* CentsauraShieldAction.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		AA000000000000000074AA /* CentsauraShield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		D032EF422FAD7B8000B453EE /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = D032EF412FAD7B8000B453EE /* Supabase */; };
-		D0BEEF030000000000000001 /* QuickPoseSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = D0BEEF020000000000000001 /* QuickPoseSwiftUI */; };
-		D0BEEF040000000000000001 /* QuickPoseMP in Frameworks */ = {isa = PBXBuildFile; productRef = D0BEEF050000000000000001 /* QuickPoseMP */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -155,8 +153,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				D032EF422FAD7B8000B453EE /* Supabase in Frameworks */,
-				D0BEEF030000000000000001 /* QuickPoseSwiftUI in Frameworks */,
-				D0BEEF040000000000000001 /* QuickPoseMP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,8 +272,6 @@
 			name = Centsaura;
 			packageProductDependencies = (
 				D032EF412FAD7B8000B453EE /* Supabase */,
-				D0BEEF020000000000000001 /* QuickPoseSwiftUI */,
-				D0BEEF050000000000000001 /* QuickPoseMP */,
 			);
 			productName = Centsaura;
 			productReference = D032EF2A2FAD7B7F00B453EE /* Centsaura.app */;
@@ -318,7 +312,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				D0A370952FB81ABE0021D586 /* XCRemoteSwiftPackageReference "supabase-swift" */,
-				D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D032EF2B2FAD7B7F00B453EE /* Products */;
@@ -786,14 +779,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/quickpose/quickpose-ios-sdk";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.2.13;
-			};
-		};
 		D032EF402FAD7B8000B453EE /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/supabase/supabase-swift";
@@ -817,16 +802,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D032EF402FAD7B8000B453EE /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
-		};
-		D0BEEF020000000000000001 /* QuickPoseSwiftUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */;
-			productName = QuickPoseSwiftUI;
-		};
-		D0BEEF050000000000000001 /* QuickPoseMP */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */;
-			productName = QuickPoseMP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -25,6 +25,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Centsaura uses your camera to track exercise reps during your challenge.</string>
 	<key>NSFamilyControlsUsageDescription</key>
 	<string>Centsaura uses Screen Time to block shopping apps and websites during your no-spend challenge.</string>
 	<key>NSUserNotificationUsageDescription</key>
