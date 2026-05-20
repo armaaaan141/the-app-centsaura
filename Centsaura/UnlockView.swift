@@ -1,7 +1,5 @@
 import SwiftUI
-import CoreMotion
-import AVFoundation
-import Vision
+import QuickPoseSwiftUI
 
 // MARK: - Unlock View
 // Random challenge assigned each attempt — completing it is the PUNISHMENT, not a reward
@@ -10,7 +8,8 @@ struct UnlockView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @Environment(\.dismiss) var dismiss
 
-    @State private var repCounter = RepCounterViewModel()
+    @StateObject private var quickPose = QuickPose(sdkKey: QuickPoseConfig.apiKey)
+    @State private var overlayImage: UIImage? = nil
     @State private var repCount: Int = 0
     @State private var repFeedback: String = "Get ready..."
     @State private var repIntensity: Double = 0.0
@@ -47,8 +46,6 @@ struct UnlockView: View {
     @State private var usedGraceDay = false
     @State private var selectedEmotion: EmotionTag? = nil
 
-    // Anti-cheat
-    @State private var antiCheatAlert: String? = nil
     @State private var goalConfirmText: String = ""
     @State private var goalConfirmFail: Bool = false
     @State private var reflectionText: String = ""
@@ -120,19 +117,6 @@ struct UnlockView: View {
         .onAppear {
             challenge.recordBypassAttempt()
             let daily = challenge.dailyBypassCount
-            repCounter.exerciseType = challenge.currentChallengeType
-            repCounter.targetReps = challenge.repsRequired
-            repCounter.onUpdate = { count, feedback, intensity in
-                repCount = count
-                repFeedback = feedback
-                repIntensity = intensity
-            }
-            repCounter.onFaceAlert = { message in
-                antiCheatAlert = message
-            }
-            repCounter.onComplete = {
-                withAnimation { phase = .punishmentComplete }
-            }
             currentWord = MoneyWords.random()
             startDeadlineCountdown()
             if daily == 2 {
@@ -142,7 +126,7 @@ struct UnlockView: View {
             }
         }
         .onDisappear {
-            repCounter.stopSession()
+            quickPose.stop()
             countdownTimer?.invalidate()
             wallSitTimer?.invalidate()
             breathTimer?.invalidate()
@@ -402,16 +386,16 @@ struct UnlockView: View {
 
 
 
-            // Motion sensor instruction if needed
+            // Camera tracking instruction for physical exercises
             if challenge.weeklyUnlockCount > 0 && challenge.currentChallengeType.usesMotion {
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        Image(systemName: "waveform.path").foregroundColor(.centsauraCoral)
-                        Text("Phone Placement")
+                        Image(systemName: "camera.fill").foregroundColor(.centsauraCoral)
+                        Text("Camera Tracking")
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
                             .foregroundColor(.centsauraTextPrimary)
                     }
-                    Text(challenge.currentChallengeType.setupInstruction)
+                    Text("Prop your phone sideways at body level so the camera can see your full body. The AI tracks your reps automatically.")
                         .font(.system(size: 14, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
                         .multilineTextAlignment(.center)
@@ -600,57 +584,61 @@ struct UnlockView: View {
         }
     }
 
-    // MARK: - Exercising (motion-sensor reps)
+    // MARK: - Exercising (QuickPose camera-based rep detection)
     var exercisingView: some View {
-        VStack(spacing: 28) {
-            Spacer()
+        ZStack(alignment: .top) {
+            QuickPoseCameraView(useFrontCamera: false, delegate: quickPose)
+                .ignoresSafeArea()
+            QuickPoseOverlayView(overlayImage: $overlayImage)
+                .ignoresSafeArea()
 
-            ZStack {
-                // Background ring
-                Circle()
-                    .stroke(Color.centsauraCoral.opacity(0.15), lineWidth: 14)
-                    .frame(width: 220, height: 220)
-
-                // Progress ring
-                Circle()
-                    .trim(from: 0, to: CGFloat(repCount) / CGFloat(max(challenge.repsRequired, 1)))
-                    .stroke(Color.centsauraCoral, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                    .frame(width: 220, height: 220)
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.3), value: repCount)
-
-                // Pulsing inner fill — reacts to motion intensity
-                Circle()
-                    .fill(Color.centsauraCoral.opacity(0.06 + repIntensity * 0.18))
-                    .frame(width: 178, height: 178)
-                    .scaleEffect(0.88 + repIntensity * 0.18)
-                    .animation(.easeOut(duration: 0.08), value: repIntensity)
-
+            VStack(spacing: 0) {
+                // Rep counter HUD
                 VStack(spacing: 4) {
                     Text("\(repCount)")
-                        .font(.system(size: 72, weight: .black, design: .rounded))
+                        .font(.system(size: 80, weight: .black, design: .rounded))
                         .foregroundColor(.centsauraCoral)
-                        .coralGlow()
-                    Text("of \(challenge.repsRequired)")
-                        .font(.system(size: 14, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
+                        .shadow(color: .black.opacity(0.6), radius: 6)
+                    Text("of \(challenge.repsRequired) \(challenge.currentChallengeType.displayName.uppercased())")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 2)
+                        .kerning(2)
                 }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+                .background(.black.opacity(0.45))
+                .cornerRadius(16)
+                .padding(.top, 60)
+
+                Spacer()
+
+                // Status feedback + positioning guide
+                VStack(spacing: 8) {
+                    Text(repFeedback)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white)
+                        .multilineTextAlignment(.center)
+                        .shadow(color: .black.opacity(0.7), radius: 2)
+                    HStack(spacing: 6) {
+                        Image(systemName: "iphone.landscape")
+                            .font(.system(size: 12))
+                        Text("Prop phone sideways at body level")
+                            .font(.system(size: 13, design: .rounded))
+                    }
+                    .foregroundColor(.white.opacity(0.75))
+                    .shadow(color: .black.opacity(0.5), radius: 2)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .background(.black.opacity(0.5))
+                .cornerRadius(16)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 50)
             }
-
-            Text(challenge.currentChallengeType.displayName.uppercased())
-                .font(.system(size: 15, weight: .black, design: .rounded))
-                .foregroundColor(.centsauraTextPrimary)
-                .kerning(5)
-
-            Text(antiCheatAlert ?? repFeedback)
-                .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundColor(antiCheatAlert != nil ? .red : .centsauraTextSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-                .animation(.easeInOut(duration: 0.2), value: repFeedback)
-
-            Spacer()
         }
+        .onAppear { startQuickPoseSession() }
+        .onDisappear { quickPose.stop() }
     }
 
     // MARK: - Wall Sit
@@ -1115,8 +1103,6 @@ struct UnlockView: View {
                 countdown -= 1
             } else {
                 timer.invalidate()
-                repCounter.exerciseType = challenge.currentChallengeType
-                repCounter.startSession()
                 withAnimation { phase = .exercising }
             }
         }
@@ -1192,205 +1178,43 @@ struct UnlockView: View {
         if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
         return String(format: "%d:%02d", m, s)
     }
-}
 
-// MARK: - Rep Counter ViewModel (CoreMotion)
-// Plain NSObject — no Combine/Observable needed.
-// Fires onUpdate(repCount, feedback, intensity) on every state change so the view
-// can keep its @State vars in sync.
-class RepCounterViewModel: NSObject {
-    var exerciseType: ChallengeType = .pushups
-    var targetReps: Int = 10
-    var onComplete: (() -> Void)?
-    var onUpdate: ((Int, String, Double) -> Void)?
-    var onFaceAlert: ((String?) -> Void)?
+    // MARK: - QuickPose Helpers
 
-    private var repCount: Int = 0
-    private var formFeedback: String = "Get ready..."
-    private var motionIntensity: Double = 0
-
-    private let motionManager = CMMotionManager()
-    private var isInDownPosition = false
-    private var lastRepTime: Date = .distantPast
-    private let repCooldown: TimeInterval = 1.8
-
-    private var captureSession: AVCaptureSession?
-    private let visionQueue = DispatchQueue(label: "vision.queue")
-    private var faceAbsent = false
-    private var lastFaceTime: Date = Date()
-    private var poseConfident = true
-
-    private func notify(feedback: String? = nil, intensity: Double? = nil) {
-        if let feedback { formFeedback = feedback }
-        if let intensity { motionIntensity = intensity }
-        onUpdate?(repCount, formFeedback, motionIntensity)
+    private var quickPoseFeature: QuickPose.Feature {
+        switch challenge.currentChallengeType {
+        case .pushups: return .fitness(.pushUps)
+        case .situps:  return .fitness(.sitUps)
+        case .squats:  return .fitness(.squats)
+        default:       return .fitness(.pushUps)
+        }
     }
 
-    func startSession() {
+    func startQuickPoseSession() {
         repCount = 0
-        isInDownPosition = false
-        faceAbsent = false
-        lastFaceTime = Date()
-        poseConfident = true
-        guard motionManager.isDeviceMotionAvailable else {
-            notify(feedback: "Motion sensor unavailable")
-            return
-        }
-        motionManager.deviceMotionUpdateInterval = 1.0 / 30.0
-        motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-            guard let self, let motion else { return }
-            self.process(motion)
-        }
-        notify(feedback: phoneSetupHint)
-        startCamera()
-    }
-
-    func stopSession() {
-        motionManager.stopDeviceMotionUpdates()
-        captureSession?.stopRunning()
-        captureSession = nil
-    }
-
-    private func startCamera() {
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else { return }
-        guard let input = try? AVCaptureDeviceInput(device: device) else { return }
-        let session = AVCaptureSession()
-        session.sessionPreset = .low
-        guard session.canAddInput(input) else { return }
-        session.addInput(input)
-        let output = AVCaptureVideoDataOutput()
-        output.setSampleBufferDelegate(self, queue: visionQueue)
-        guard session.canAddOutput(output) else { return }
-        session.addOutput(output)
-        captureSession = session
-        DispatchQueue.global(qos: .userInitiated).async { session.startRunning() }
-    }
-
-    private var phoneSetupHint: String {
-        switch exerciseType {
-        case .pushups: return "Place phone flat on your lower back"
-        case .situps:  return "Lay flat — phone resting on your chest"
-        case .squats:  return "Hold phone at chest or in a pocket"
-        default:       return "Begin..."
-        }
-    }
-
-    private func process(_ motion: CMDeviceMotion) {
-        switch exerciseType {
-        case .pushups: processByAccel(motion, downMax: 0.12, upMin: 0.55)
-        case .situps:  processSitup(motion)
-        case .squats:  processByAccel(motion, downMax: 0.15, upMin: 0.65)
-        default:       break
-        }
-    }
-
-    // Acceleration-peak rep counting (push-ups & squats).
-    // Down = stable at the bottom; Up = the push/stand creates a magnitude spike.
-    private func processByAccel(_ motion: CMDeviceMotion, downMax: Double, upMin: Double) {
-        let a = motion.userAcceleration
-        let mag = sqrt(a.x*a.x + a.y*a.y + a.z*a.z)
-        let newIntensity = min(mag / upMin, 1.0)
-
-        if !isInDownPosition, mag < downMax {
-            isInDownPosition = true
-            notify(feedback: "Down ↓", intensity: newIntensity)
-        } else if isInDownPosition, mag > upMin {
-            guard Date().timeIntervalSince(lastRepTime) > repCooldown else {
-                notify(feedback: "Too fast — controlled reps only")
-                return
-            }
-            isInDownPosition = false
-            lastRepTime = Date()
-            notify(intensity: newIntensity)
-            countRep()
-        } else {
-            notify(intensity: newIntensity)
-        }
-    }
-
-    // Gravity-tilt rep counting for sit-ups.
-    // Phone on chest face-up: gravity.z ≈ -1 lying flat, ≈ 0 when sitting upright.
-    private func processSitup(_ motion: CMDeviceMotion) {
-        let gz = motion.gravity.z
-        let newIntensity = max(0, min(1, 1.0 + gz))
-
-        if !isInDownPosition, gz < -0.65 {
-            isInDownPosition = true
-            notify(feedback: "Down ↓", intensity: newIntensity)
-        } else if isInDownPosition, gz > -0.20 {
-            guard Date().timeIntervalSince(lastRepTime) > repCooldown else {
-                notify(feedback: "Too fast — controlled reps only")
-                return
-            }
-            isInDownPosition = false
-            lastRepTime = Date()
-            notify(intensity: newIntensity)
-            countRep()
-        } else {
-            notify(intensity: newIntensity)
-        }
-    }
-
-    private func countRep() {
-        if faceAbsent {
-            onFaceAlert?("Face not detected — stay in frame")
-            return
-        }
-        if !poseConfident {
-            notify(feedback: "Keep phone in view — checking form")
-            return
-        }
-        repCount += 1
-        if repCount >= targetReps {
-            notify(feedback: "Done!")
-            stopSession()
-            onComplete?()
-        } else {
-            notify(feedback: "\(repCount) / \(targetReps) — keep going")
-        }
-    }
-}
-
-// MARK: - Camera delegate for face + pose anti-cheat
-extension RepCounterViewModel: AVCaptureVideoDataOutputSampleBufferDelegate {
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-
-        let faceRequest = VNDetectFaceRectanglesRequest { [weak self] req, _ in
-            guard let self else { return }
-            let faceFound = !(req.results as? [VNFaceObservation] ?? []).isEmpty
+        repFeedback = "Get in position..."
+        let feature = quickPoseFeature
+        quickPose.start(features: [feature]) { _, _, status, image, results, _, _ in
             DispatchQueue.main.async {
-                if faceFound {
-                    self.lastFaceTime = Date()
-                    if self.faceAbsent {
-                        self.faceAbsent = false
-                        self.onFaceAlert?(nil)
-                    }
-                } else if Date().timeIntervalSince(self.lastFaceTime) > 1.0 {
-                    if !self.faceAbsent {
-                        self.faceAbsent = true
-                        self.onFaceAlert?("Face not detected — stay in frame")
-                    }
+                overlayImage = image
+                if let result = results[feature] {
+                    let count = Int(result.value)
+                    if count > repCount { repCount = count }
+                    if !result.stringValue.isEmpty { repFeedback = result.stringValue }
+                }
+                switch status {
+                case .noPersonFound(_):
+                    repFeedback = "Position yourself in frame"
+                case .sdkValidationError:
+                    repFeedback = "Camera error — check API key"
+                default:
+                    if repFeedback.isEmpty { repFeedback = "\(repCount) / \(challenge.repsRequired)" }
+                }
+                if repCount >= challenge.repsRequired {
+                    quickPose.stop()
+                    withAnimation { phase = .punishmentComplete }
                 }
             }
         }
-
-        let poseRequest = VNDetectHumanBodyPoseRequest { [weak self] req, _ in
-            guard let self else { return }
-            guard let obs = (req.results as? [VNHumanBodyPoseObservation])?.first else {
-                DispatchQueue.main.async { self.poseConfident = false }
-                return
-            }
-            let joints: [VNHumanBodyPoseObservation.JointName] = [
-                .leftShoulder, .rightShoulder, .leftElbow, .rightElbow, .leftWrist, .rightWrist
-            ]
-            let allConfident = joints.allSatisfy { joint in
-                (try? obs.recognizedPoint(joint))?.confidence ?? 0 >= 0.6
-            }
-            DispatchQueue.main.async { self.poseConfident = allConfident }
-        }
-
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
-        try? handler.perform([faceRequest, poseRequest])
     }
 }
