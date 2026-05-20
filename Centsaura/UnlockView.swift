@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickPoseCore
 import QuickPoseSwiftUI
 
 // MARK: - Unlock View
@@ -8,7 +9,7 @@ struct UnlockView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @Environment(\.dismiss) var dismiss
 
-    @StateObject private var quickPose = QuickPose(sdkKey: QuickPoseConfig.apiKey)
+    @State private var quickPose = QuickPose(sdkKey: QuickPoseConfig.apiKey)
     @State private var overlayImage: UIImage? = nil
     @State private var repCount: Int = 0
     @State private var repFeedback: String = "Get ready..."
@@ -1194,27 +1195,25 @@ struct UnlockView: View {
         repCount = 0
         repFeedback = "Get in position..."
         let feature = quickPoseFeature
-        quickPose.start(features: [feature]) { _, _, status, image, results, _, _ in
-            DispatchQueue.main.async {
-                overlayImage = image
-                if let result = results[feature] {
-                    let count = Int(result.value)
-                    if count > repCount { repCount = count }
-                    if !result.stringValue.isEmpty { repFeedback = result.stringValue }
-                }
-                switch status {
-                case .noPersonFound(_):
-                    repFeedback = "Position yourself in frame"
-                case .sdkValidationError:
-                    repFeedback = "Camera error — check API key"
-                default:
-                    if repFeedback.isEmpty { repFeedback = "\(repCount) / \(challenge.repsRequired)" }
-                }
-                if repCount >= challenge.repsRequired {
-                    quickPose.stop()
-                    withAnimation { phase = .punishmentComplete }
-                }
+        quickPose.start(features: [feature], onFrame: { status, image, results, _, _ in
+            overlayImage = image
+            if let result = results[feature] {
+                let count = Int(result.value)
+                if count > repCount { repCount = count }
+                if !result.stringValue.isEmpty { repFeedback = result.stringValue }
             }
-        }
+            switch status {
+            case .noPersonFound:
+                repFeedback = "Position yourself in frame"
+            case .sdkValidationError:
+                repFeedback = "Camera error — check API key"
+            default:
+                if repFeedback.isEmpty { repFeedback = "\(repCount) / \(challenge.repsRequired)" }
+            }
+            if repCount >= challenge.repsRequired {
+                quickPose.stop()
+                withAnimation { phase = .punishmentComplete }
+            }
+        })
     }
 }
