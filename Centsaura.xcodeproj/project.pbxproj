@@ -12,6 +12,7 @@
 		AA000000000000000074AA /* CentsauraShield.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA000000000000000003AA /* CentsauraShield.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		D032EF422FAD7B8000B453EE /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = D032EF412FAD7B8000B453EE /* Supabase */; };
 		D0BEEF030000000000000001 /* QuickPoseSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = D0BEEF020000000000000001 /* QuickPoseSwiftUI */; };
+		D0BEEF040000000000000001 /* QuickPoseMP in Frameworks */ = {isa = PBXBuildFile; productRef = D0BEEF050000000000000001 /* QuickPoseMP */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -155,6 +156,7 @@
 			files = (
 				D032EF422FAD7B8000B453EE /* Supabase in Frameworks */,
 				D0BEEF030000000000000001 /* QuickPoseSwiftUI in Frameworks */,
+				D0BEEF040000000000000001 /* QuickPoseMP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -275,6 +277,7 @@
 			packageProductDependencies = (
 				D032EF412FAD7B8000B453EE /* Supabase */,
 				D0BEEF020000000000000001 /* QuickPoseSwiftUI */,
+				D0BEEF050000000000000001 /* QuickPoseMP */,
 			);
 			productName = Centsaura;
 			productReference = D032EF2A2FAD7B7F00B453EE /* Centsaura.app */;
@@ -819,6 +822,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */;
 			productName = QuickPoseSwiftUI;
+		};
+		D0BEEF050000000000000001 /* QuickPoseMP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D0BEEF010000000000000001 /* XCRemoteSwiftPackageReference "quickpose-ios-sdk" */;
+			productName = QuickPoseMP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -18,15 +18,21 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
         buildShield()
     }
 
-    // MARK: - App Category
+    // MARK: - App in Category
 
-    override func configuration(shielding applicationCategory: ActivityCategory, in application: Application?) -> ShieldConfiguration {
+    override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
         buildShield()
     }
 
     // MARK: - Web Domain
 
     override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
+        buildShield()
+    }
+
+    // MARK: - Web Domain in Category
+
+    override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
         buildShield()
     }
 
