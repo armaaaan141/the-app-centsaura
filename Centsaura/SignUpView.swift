@@ -20,7 +20,10 @@ struct SignUpView: View {
 
                 // ── Logo + headline ──────────────────────────────────────
                 VStack(spacing: 14) {
-                    CentsauraSphere(size: 56)
+                    Image("CentsauraLogo")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 56, height: 56)
                         .padding(.top, 72)
 
                     Text("Create account")

@@ -74,6 +74,21 @@ final class AuthManager: ObservableObject, @unchecked Sendable {
         currentUserID = nil
     }
 
+    // MARK: - Delete Account (App Store Guideline 5.1.1(v))
+
+    /// Permanently deletes the signed-in user. The client (anon key) cannot
+    /// touch `auth.users`, so this calls a SECURITY DEFINER Postgres function
+    /// `delete_account` that removes the caller's rows and their auth record.
+    /// The function must be deployed in Supabase — see supabase-setup.md.
+    @MainActor
+    func deleteAccount() async throws {
+        try await supabase.rpc("delete_account").execute()
+        // Session is now invalid server-side; clear it locally too.
+        try? await supabase.auth.signOut()
+        isAuthenticated = false
+        currentUserID = nil
+    }
+
     // MARK: - Password Reset
 
     func resetPassword(email: String) async throws {

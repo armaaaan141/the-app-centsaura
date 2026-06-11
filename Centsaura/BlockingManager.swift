@@ -115,8 +115,6 @@ class BlockingManager: ObservableObject {
     func applyBlock() {
         guard isAuthorized else { return }
 
-        store.application.denyAppRemoval = true
-
         store.shield.applications = activitySelection.applicationTokens.isEmpty
             ? nil : activitySelection.applicationTokens
 
@@ -140,7 +138,7 @@ class BlockingManager: ObservableObject {
 
     /// Remove all blocks — called when challenge ends or resets
     func removeBlock() {
-        store.application.denyAppRemoval = false
+
         store.shield.applications = nil
         store.shield.applicationCategories = nil
         store.shield.webDomains = nil

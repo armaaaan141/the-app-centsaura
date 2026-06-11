@@ -15,7 +15,7 @@
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
-		<string>com.apple.ManagedSettings.ShieldAction</string>
+		<string>com.apple.managed-settings.shield.action</string>
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).ShieldActionExtension</string>
 	</dict>

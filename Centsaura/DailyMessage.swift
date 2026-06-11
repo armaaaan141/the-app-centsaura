@@ -116,7 +116,10 @@ struct DashboardView: View {
                                 NotificationInboxView().environmentObject(challenge)
                             }
 
-                            CentsauraSphere(size: 52)
+                            Image("CentsauraLogo")
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 52, height: 52)
                                 .scaleEffect(spherePulse ? 1.05 : 1.0)
                                 .animation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true), value: spherePulse)
                         }

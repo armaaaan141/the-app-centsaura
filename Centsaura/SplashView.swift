@@ -3,8 +3,6 @@ import SwiftUI
 struct SplashView: View {
     @Binding var splashDone: Bool
 
-    @State private var phase: Int = 0
-
     // Opening radar pings — fire immediately on appear
     @State private var ping1Scale: CGFloat = 0.05; @State private var ping1Alpha: Double = 0.70
     @State private var ping2Scale: CGFloat = 0.05; @State private var ping2Alpha: Double = 0.50
@@ -41,10 +39,22 @@ struct SplashView: View {
     @State private var exitScale:          CGFloat = 1.0
     @State private var blackOverlayOpacity: Double = 0.0
 
-    private let sw = UIScreen.main.bounds.width
-    private let sh = UIScreen.main.bounds.height
+    // Screen size captured from GeometryReader (UIScreen.main is deprecated)
+    @State private var sw: CGFloat = 390
+    @State private var sh: CGFloat = 844
 
     var body: some View {
+        GeometryReader { geo in
+            splashContent
+                .onAppear {
+                    sw = geo.size.width
+                    sh = geo.size.height
+                }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var splashContent: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -81,7 +91,10 @@ struct SplashView: View {
                 radarRing(scale: iRing2Scale, alpha: iRing2Alpha, size: 140)
                 radarRing(scale: iRing3Scale, alpha: iRing3Alpha, size: 140)
 
-                CentsauraSphere(size: 130)
+                Image("CentsauraLogo")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 130, height: 130)
                     .shadow(color: Color.centsauraCoral.opacity(0.85), radius: 22)
             }
             .offset(y: logoY)
@@ -137,6 +150,9 @@ struct SplashView: View {
     // MARK: - Animation sequence
 
     private func runAnimation() {
+        // Mark the cinematic intro as seen so it only ever plays once —
+        // CentsauraApp skips straight to the app on subsequent launches.
+        UserDefaults(suiteName: "group.serenity.centsaura")?.set(true, forKey: "has_seen_intro")
 
         // ── Phase 0: Radar pings fire on launch ──────────────────────────────
         withAnimation(.easeOut(duration: 0.55)) {
@@ -155,7 +171,6 @@ struct SplashView: View {
 
         // ── Phase 1: Scan line erases text (at 1.10s) ────────────────────────
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.10) {
-            phase = 1
             // position line off-screen left then sweep right
             scanX       = -(sw / 2 + 2)
             scanOpacity = 1.0
@@ -174,7 +189,6 @@ struct SplashView: View {
 
         // ── Phase 2: Logo drops from above (at 1.44s) ────────────────────────
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.44) {
-            phase = 2
 
             // Coral flash on impact
             withAnimation(.easeOut(duration: 0.06)) { flashOpacity = 0.40 }
@@ -205,7 +219,6 @@ struct SplashView: View {
 
         // ── Phase 3: Wordmark rises (at 1.96s) ───────────────────────────────
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.96) {
-            phase = 3
             withAnimation(.spring(response: 0.40, dampingFraction: 0.72)) {
                 wordmarkOpacity = 1.0
                 wordmarkY       = 0
@@ -222,7 +235,6 @@ struct SplashView: View {
 
         // ── Phase 5: Zoom into left lens → black curtain → app (at 2.88s) ──────
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.88) {
-            phase = 5
 
             // Wordmark exits immediately
             withAnimation(.easeIn(duration: 0.18)) { wordmarkOpacity = 0.0 }

@@ -27,7 +27,10 @@ struct ConsentView: View {
 
                     // Header
                     VStack(spacing: 12) {
-                        CentsauraSphere(size: 64)
+                        Image("CentsauraLogo")
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 64, height: 64)
                             .padding(.top, 60)
 
                         Text("Before we begin")
@@ -83,7 +86,7 @@ struct ConsentView: View {
                     }
 
                     // Legal note
-                    Text("By continuing you confirm you are 13 years of age or older and agree to Centsaura's Terms of Use and Privacy Policy.")
+                    Text("By continuing you confirm you are 13 years of age or older and agree to Centsaura's Terms of Use and Privacy Policy. If you are under 18, you confirm a parent or guardian has reviewed and agreed to these terms with you.")
                         .font(.system(size: 11, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary.opacity(0.5))
                         .multilineTextAlignment(.center)
@@ -211,21 +214,27 @@ struct PrivacyPolicyView: View {
                     }
                     .padding(.top, 24)
 
-                    Text("Last updated: April 2026")
+                    Text("Last updated: June 2026")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary.opacity(0.5))
 
+                    policySection(title: "Account & Sign-In", body: "To use Centsaura you create an account with your email address and a password. Authentication and account storage are handled by our backend provider, Supabase. We use your email to sign you in, secure your account, and send password-reset emails. We never sell it.")
+
                     policySection(title: "Camera", body: "Centsaura uses the device camera solely to detect body pose landmarks for counting exercise repetitions. No video or images are recorded, stored, or transmitted at any time. All pose detection is performed on-device using Apple's Vision framework.")
 
-                    policySection(title: "Screen Time & Family Controls", body: "Centsaura uses Apple's Family Controls framework to restrict access to selected shopping applications. This capability is used exclusively for the 30-day challenge feature. Centsaura does not access, monitor, or report on any other app usage data.")
+                    policySection(title: "Screen Time & Family Controls", body: "Centsaura uses Apple's Family Controls framework to restrict access to shopping apps and websites you choose. The identities of the apps and sites you block — and any attempt to open them — stay entirely on your device and are NEVER sent to our servers or anyone else. We do not access, monitor, or report on any other app usage.")
 
-                    policySection(title: "Local Data Storage", body: "All user data including streaks, journal entries, settings, and bypass counts are stored locally on your device using UserDefaults within a shared App Group. This data is never transmitted to external servers, never shared with third parties, and never used for advertising purposes.")
+                    policySection(title: "Data We Sync", body: "Your challenge progress — streak, days completed, and a record that a bypass attempt occurred (with its time, a coarse type, and any exercise reps completed) — is synced to your account on our backend so it persists across reinstalls and devices. This is protected by row-level security so only you can read it. We do NOT sync the names of blocked apps, your journal text, or your savings figures.")
+
+                    policySection(title: "On-Device Data", body: "Journal entries, savings amounts, vault items, settings, and goals are stored locally on your device in a shared App Group and are not transmitted to our servers.")
 
                     policySection(title: "No Data Sales", body: "Centsaura does not sell, rent, or trade any user data to any third party under any circumstances.")
 
-                    policySection(title: "No Analytics", body: "Version 1 of Centsaura does not include third-party analytics, crash reporting, or tracking SDKs of any kind.")
+                    policySection(title: "No Third-Party Analytics", body: "Centsaura does not include third-party analytics, advertising, or tracking SDKs. We collect no location data, contacts, health data, advertising identifiers, or browsing history.")
 
-                    policySection(title: "Children", body: "Centsaura is intended for users 13 years of age and older. We do not knowingly collect data from children under 13.")
+                    policySection(title: "Account Deletion", body: "You can permanently delete your account and all associated server data at any time from Settings → Account → Delete Account.")
+
+                    policySection(title: "Minors", body: "Centsaura is intended for users 13 years of age and older. We do not knowingly collect data from children under 13; if we learn we have, we delete it. Users between 13 and 17 should only use Centsaura with the involvement of a parent or guardian, who is responsible for supervising any physical-activity challenges. We collect the same limited data from all users regardless of age and never use it for advertising or profiling.")
 
                     policySection(title: "Contact", body: "For any privacy questions contact us at centsaura.netlify.app")
 

@@ -83,6 +83,14 @@ class ChallengeManager: ObservableObject {
     // ── Bypass trigger journal ────────────────────────────────
     @Published var bypassJournalEntries: [BypassJournalEntry] = []
 
+    // ── Coping choices selected during bypass flow ────────────
+    @Published var bypassCopingChoices: [BypassCopingChoice] = []
+
+    // ── Reward audit entries (emotion + need per bypass) ──────
+    @Published var bypassAuditEntries: [BypassAuditEntry] = []
+    @Published var lastBypassEmotion: BypassEmotion? = nil
+    @Published var lastBypassNeed: BypassNeed? = nil
+
     // ── Vault items (48-hour locked) ──────────────────────────
     @Published var vaultItems: [VaultItem] = []
 
@@ -128,6 +136,8 @@ class ChallengeManager: ObservableObject {
     private let kLastBypassDate        = "last_bypass_date"
     private let kWeeklyBypassAttempts  = "weekly_bypass_attempts"
     private let kBypassLog             = "bypass_log"
+    private let kBypassCopingChoices   = "bypass_coping_choices"
+    private let kBypassAuditEntries    = "bypass_audit_entries"
 
     init() {
         loadPrimitivesFromDefaults()
@@ -176,6 +186,10 @@ class ChallengeManager: ObservableObject {
         bypassCount += 1
         weeklyUnlockCount += 1
         if weeklyUnlockCount >= 10 { triggerHardBlock() }
+        ShieldEventSync.shared.recordLocalEvent(ShieldEvent(
+            kind: "punishment_expired",
+            challengeType: currentChallengeType.rawValue
+        ))
         clearPunishmentDeadline()
         clearPunishmentNotifications()
         defaults.set(false, forKey: "punishment_pending")
@@ -262,6 +276,68 @@ class ChallengeManager: ObservableObject {
         let thresholds = [100, 250, 500, 800, 1200, 1700, 2300, 3000, 4000]
         for t in thresholds { if auraXP < t { return t - auraXP } }
         return max(0, ((auraLevel - 9) * 1000 + 5000) - auraXP)
+    }
+
+    // ── Computed: Journal Insights ────────────────────────────
+
+    // Maps mood emoji → numeric score 1–5
+    func moodScore(_ emoji: String) -> Int {
+        switch emoji {
+        case "😌", "💪": return 5
+        case "🥳":       return 4
+        case "😐":       return 3
+        case "😤", "🤑": return 2
+        case "😰":       return 1
+        default:         return 3
+        }
+    }
+
+    // Average temptation level for the current calendar week
+    var avgTemptationThisWeek: Double {
+        let entries = journalEntries.filter {
+            Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .weekOfYear)
+        }
+        guard !entries.isEmpty else { return 0 }
+        return Double(entries.map(\.temptationLevel).reduce(0, +)) / Double(entries.count)
+    }
+
+    // Average mood score for the last 7 journal entries
+    var recentMoodAverage: Double {
+        let recent = Array(journalEntries.prefix(7))
+        guard !recent.isEmpty else { return 3 }
+        return Double(recent.map { moodScore($0.mood) }.reduce(0, +)) / Double(recent.count)
+    }
+
+    // Bypass journal entries created this calendar week
+    var bypassesThisWeek: Int {
+        bypassJournalEntries.filter {
+            Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .weekOfYear)
+        }.count
+    }
+
+    // Times user chose a coping action instead of taking the challenge
+    var copingWinsCount: Int { bypassCopingChoices.count }
+
+    // Average temptation per weekday (index 0=Sun … 6=Sat) for last 30 entries
+    var temptationByWeekday: [Double] {
+        var totals = Array(repeating: 0, count: 7)
+        var counts = Array(repeating: 0, count: 7)
+        for entry in journalEntries.prefix(30) {
+            let weekday = Calendar.current.component(.weekday, from: entry.date) - 1
+            totals[weekday] += entry.temptationLevel
+            counts[weekday] += 1
+        }
+        return (0..<7).map { counts[$0] > 0 ? Double(totals[$0]) / Double(counts[$0]) : 0 }
+    }
+
+    // Weekday name of highest average temptation (requires ≥4 entries)
+    var hardestWeekdayName: String? {
+        guard journalEntries.count >= 4 else { return nil }
+        let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let byDay = temptationByWeekday
+        guard let maxVal = byDay.max(), maxVal > 0 else { return nil }
+        let idx = byDay.firstIndex(of: maxVal) ?? 0
+        return days[idx]
     }
 
     var snarkMessage: String {
@@ -420,6 +496,11 @@ class ChallengeManager: ObservableObject {
             lastBypassDate = Date()   // Track so checkDayRollover won't award clean day
         }
         if weeklyUnlockCount >= 10 { triggerHardBlock() }
+        ShieldEventSync.shared.recordLocalEvent(ShieldEvent(
+            kind: "punishment_completed",
+            repsCompleted: currentChallengeType.usesMotion ? repsRequired : nil,
+            challengeType: currentChallengeType.rawValue
+        ))
         pickRandomChallenge()
         defaults.set(false, forKey: "punishment_pending")
         defaults.synchronize()
@@ -638,6 +719,12 @@ class ChallengeManager: ObservableObject {
         if let data = try? JSONEncoder().encode(bypassTimestamps) {
             defaults.set(data, forKey: kBypassLog)
         }
+        if let data = try? JSONEncoder().encode(bypassCopingChoices) {
+            defaults.set(data, forKey: kBypassCopingChoices)
+        }
+        if let data = try? JSONEncoder().encode(bypassAuditEntries) {
+            defaults.set(data, forKey: kBypassAuditEntries)
+        }
     }
 
     // Fast path — primitives only, no JSON decode. Called synchronously in init().
@@ -689,11 +776,99 @@ class ChallengeManager: ObservableObject {
            let timestamps = try? JSONDecoder().decode([Date].self, from: data) {
             bypassTimestamps = timestamps
         }
+        if let data = defaults.data(forKey: kBypassCopingChoices),
+           let choices = try? JSONDecoder().decode([BypassCopingChoice].self, from: data) {
+            bypassCopingChoices = choices
+        }
+        if let data = defaults.data(forKey: kBypassAuditEntries),
+           let entries = try? JSONDecoder().decode([BypassAuditEntry].self, from: data) {
+            bypassAuditEntries = entries
+        }
+    }
+
+    func recordBypassAudit(emotion: BypassEmotion, need: BypassNeed) {
+        lastBypassEmotion = emotion
+        lastBypassNeed = need
+        bypassAuditEntries.insert(
+            BypassAuditEntry(date: Date(), emotion: emotion, need: need, challengeType: currentChallengeType),
+            at: 0
+        )
+        saveToDefaults()
+    }
+
+    // Personalized typing phrase based on last audit answers
+    var personalizedTypingPhrase: String {
+        guard let emotion = lastBypassEmotion, let need = lastBypassNeed else {
+            return "I don't need this. I already have enough. This happens over and over again."
+        }
+        return "I feel \(emotion.label.lowercased()) right now. What I actually need is \(need.label.lowercased()). Buying something will not give me that."
+    }
+
+    // Most common emotion when bypassing (for insights)
+    var mostCommonBypassEmotion: BypassEmotion? {
+        guard !bypassAuditEntries.isEmpty else { return nil }
+        var counts: [BypassEmotion: Int] = [:]
+        for entry in bypassAuditEntries { counts[entry.emotion, default: 0] += 1 }
+        return counts.max(by: { $0.value < $1.value })?.key
+    }
+
+    // Estimated weekly impulse spend (bypass count × avg saved amount per bypass)
+    var estimatedWeeklyImpulseCost: Double {
+        guard weeklyUnlockCount > 0, savedAmount > 0 else { return 0 }
+        let avgPerBypass = savedAmount / Double(max(bypassCount, 1))
+        return Double(weeklyUnlockCount) * avgPerBypass
+    }
+
+    func recordBypassCopingChoice(_ choice: CopingChoice) {
+        bypassCopingChoices.insert(BypassCopingChoice(date: Date(), choice: choice), at: 0)
+        saveToDefaults()
     }
 
     func loadFromDefaults() {
         loadPrimitivesFromDefaults()
         decodeStoredArrays()
+    }
+
+    /// Full local wipe for sign-out. Clears ALL behavioral/financial data from
+    /// the shared App Group container plus the Keychain passcode, so a second
+    /// account signing in on the same device never inherits the first user's
+    /// streak, goal, savings figures, journal, or bypass history.
+    func wipeAllLocalData() {
+        // Drop every key in the shared suite in one shot.
+        defaults.removePersistentDomain(forName: "group.serenity.centsaura")
+        defaults.synchronize()
+        PasscodeKeychain.delete()
+
+        // Reset published in-memory state to first-launch defaults.
+        challengeActive = false
+        challengeStartDate = nil
+        currentStreak = 0
+        longestStreak = 0
+        totalDaysCompleted = 0
+        lastCheckedDate = nil
+        bypassCount = 0
+        savedAmount = 0
+        journalEntries = []
+        userGoal = ""
+        userName = ""
+        weeklyUnlockCount = 0
+        hardBlockedUntil = nil
+        completionScreenSeen = false
+        appNotifications = []
+        graceDaysRemaining = 1
+        emergencyPauseUsed = false
+        emergencyPauseEnd = nil
+        bypassJournalEntries = []
+        bypassCopingChoices = []
+        bypassAuditEntries = []
+        vaultItems = []
+        day31Shown = false
+        lastBypassDate = nil
+        weeklyBypassAttempts = 0
+        bypassTimestamps = []
+        accessibilityMode = false
+        hourlyWage = 15.0
+        weekStartDate = Date()
     }
 }
 
@@ -745,11 +920,11 @@ enum ChallengeType: String, CaseIterable, Codable {
     var setupInstruction: String {
         switch self {
         case .pushups:
-            return "Place your phone flat on your lower back. The motion sensor will count each rep automatically."
+            return "Prop your phone sideways at floor level so the camera sees your whole body. The AI counts each full rep."
         case .situps:
-            return "Lie flat and rest your phone on your chest, face up. Sit up to count reps."
+            return "Prop your phone sideways so the camera sees your torso and knees. Sit all the way up to count a rep."
         case .squats:
-            return "Hold your phone at chest level or put it in a pocket. Stand up fully from each squat to count."
+            return "Prop your phone upright a few steps away so the camera sees your hips and knees. Stand fully tall to count each rep."
         default:
             return ""
         }
@@ -833,6 +1008,108 @@ struct BypassJournalEntry: Identifiable, Codable {
     var id = UUID()
     let date: Date
     let response: String
+    let challengeType: ChallengeType
+}
+
+// MARK: - Coping Choice
+enum CopingChoice: String, Codable, CaseIterable {
+    case takeWalk
+    case drinkWater
+    case textFriend
+    case breatheDeep
+
+    var label: String {
+        switch self {
+        case .takeWalk:   return "Go for a walk"
+        case .drinkWater: return "Drink some water"
+        case .textFriend: return "Text a friend"
+        case .breatheDeep: return "Do a breathing exercise"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .takeWalk:   return "figure.walk"
+        case .drinkWater: return "drop.fill"
+        case .textFriend: return "bubble.left.and.bubble.right.fill"
+        case .breatheDeep: return "lungs.fill"
+        }
+    }
+
+    var followUpMessage: String {
+        switch self {
+        case .takeWalk:   return "Get outside for 10 minutes. The urge usually passes."
+        case .drinkWater: return "Drink a full glass. Give it 5 minutes."
+        case .textFriend: return "Reach out. Saying it out loud often dissolves the urge."
+        case .breatheDeep: return "4 counts in, hold 4, out 4. Repeat 4 times."
+        }
+    }
+}
+
+struct BypassCopingChoice: Identifiable, Codable {
+    var id = UUID()
+    let date: Date
+    let choice: CopingChoice
+}
+
+// MARK: - Bypass Audit (Reward Identification)
+enum BypassEmotion: String, Codable, CaseIterable {
+    case bored, stressed, anxious, lonely, excited, sad, fine
+
+    var label: String {
+        switch self {
+        case .bored:   return "Bored"
+        case .stressed: return "Stressed"
+        case .anxious: return "Anxious"
+        case .lonely:  return "Lonely"
+        case .excited: return "Excited"
+        case .sad:     return "Sad"
+        case .fine:    return "Fine"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .bored:   return "😑"
+        case .stressed: return "😤"
+        case .anxious: return "😰"
+        case .lonely:  return "😔"
+        case .excited: return "🤩"
+        case .sad:     return "😢"
+        case .fine:    return "😐"
+        }
+    }
+}
+
+enum BypassNeed: String, Codable, CaseIterable {
+    case stimulation, escape, comfort, connection, achievement
+
+    var label: String {
+        switch self {
+        case .stimulation:  return "Stimulation"
+        case .escape:       return "Escape"
+        case .comfort:      return "Comfort"
+        case .connection:   return "Connection"
+        case .achievement:  return "Achievement"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .stimulation:  return "bolt.fill"
+        case .escape:       return "figure.walk"
+        case .comfort:      return "heart.fill"
+        case .connection:   return "person.2.fill"
+        case .achievement:  return "star.fill"
+        }
+    }
+}
+
+struct BypassAuditEntry: Identifiable, Codable {
+    var id = UUID()
+    let date: Date
+    let emotion: BypassEmotion
+    let need: BypassNeed
     let challengeType: ChallengeType
 }
 

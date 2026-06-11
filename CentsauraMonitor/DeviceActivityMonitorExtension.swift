@@ -26,8 +26,25 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         if defaults?.object(forKey: kPunishmentDeadline) == nil {
             defaults?.set(Date().addingTimeInterval(3 * 60 * 60), forKey: kPunishmentDeadline)
         }
+        appendShieldEvent(kind: "usage_threshold", source: event.rawValue)
         defaults?.synchronize()
         schedulePunishmentNotification()
+    }
+
+    // Same event channel the shield action extension uses — the main app
+    // reconciles "pending_shield_events" from the shared container on foreground.
+    private nonisolated func appendShieldEvent(kind: String, source: String) {
+        guard let defaults else { return }
+        let event: [String: Any] = [
+            "id": UUID().uuidString,
+            "date": Date(),
+            "kind": kind,
+            "source": source
+        ]
+        var events = defaults.array(forKey: "pending_shield_events") as? [[String: Any]] ?? []
+        events.append(event)
+        if events.count > 200 { events.removeFirst(events.count - 200) }
+        defaults.set(events, forKey: "pending_shield_events")
     }
 
     private func schedulePunishmentNotification() {

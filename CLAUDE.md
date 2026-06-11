@@ -13,7 +13,9 @@ SwiftUI iOS app that blocks impulse shopping apps via Screen Time API and enforc
 
 | File | Purpose |
 |------|---------|
-| `Centsaura/CentsauraGradients.swift` | Full design system v2 — color tokens, gradients, view modifiers, `CentsauraSphere` logo |
+| `Centsaura/CentsauraGradients.swift` | Full design system v2 — color tokens, gradients, view modifiers, `CentsauraStatCard` |
+| `Centsaura/RepCountingEngine.swift` | Pure rep-counting logic — `PoseGeometry.jointAngle`, hysteresis `RepStateMachine` (UP→DESCENDING→DOWN→ASCENDING→UP). Unit-tested via `CentsauraTests/` |
+| `Centsaura/ShieldEventSync.swift` | Drains `pending_shield_events` from the App Group, keeps local history, syncs to Supabase `bypass_events` table (upsert on `client_event_id`) |
 | `Centsaura/ChallengeManager.swift` | All app state — streak, XP, aura, vault items, journal, notifications |
 | `Centsaura/BlockingManager.swift` | FamilyControls auth + `ManagedSettingsStore` shield application |
 | `Centsaura/NotificationCoordinator.swift` | App entry point (`CentsauraApp`) + notification delegate |
@@ -51,6 +53,9 @@ Key shared defaults:
 - `activity_selection` — Encoded `FamilyActivitySelection`
 - `weekly_unlock_count` — Int, bypass attempts this week
 - `user_goal` — String, user's stated savings goal
+- `pending_shield_events` — `[[String: Any]]`, bypass events written by extensions; drained by `ShieldEventSync` on foreground. PRIVACY: contains NO app/domain name — only that a bypass happened + coarse source. Blocked-app identity is Screen Time data and never leaves the device.
+- `has_seen_intro` — Bool, cinematic splash plays once then is skipped
+- `shield_event_history` / `unsynced_shield_events` — JSON `[ShieldEvent]`, local log + Supabase retry queue
 
 ## Bundle IDs
 
@@ -71,6 +76,8 @@ Key shared defaults:
 ## Notes
 
 - FamilyControls requires a real device — simulator won't work
-- Shield extension method signatures use `Application`, `ActivityCategory`, `WebDomain` (not the old `Token` variants)
-- `ShieldConfigurationDataSource` methods must use `override`
+- `ShieldConfigurationDataSource` methods use `Application`, `ActivityCategory`, `WebDomain` and must use `override`
+- `ShieldActionDelegate` methods use the TOKEN types (`ApplicationToken`, `ActivityCategoryToken`, `WebDomainToken`) and must use `override` — non-override methods with `Application`/`WebDomain` params compile but are never called (this bug silently killed the whole bypass flow once)
 - `GENERATE_INFOPLIST_FILE = NO` for all targets — manual Info.plist files used
+- Main target builds with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + `MemberImportVisibility` — new files using Supabase need an explicit `import Supabase`
+- Rep-engine tests: `swiftc -o /tmp/reptest Centsaura/RepCountingEngine.swift CentsauraTests/RepCountingEngineCLITests.swift && /tmp/reptest`

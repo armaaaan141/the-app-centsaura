@@ -67,6 +67,63 @@ CREATE POLICY "update_own_challenge"
 CREATE POLICY "delete_own_challenge"
   ON public.challenges FOR DELETE
   USING (auth.uid() = user_id);
+
+-- ── bypass_events table ───────────────────────────────────────────────────────
+-- One row per shield/bypass event. The app upserts on client_event_id so
+-- retried syncs after connectivity loss never create duplicates.
+CREATE TABLE public.bypass_events (
+  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_event_id  UUID        NOT NULL UNIQUE,
+  user_id          UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  occurred_at      TIMESTAMPTZ NOT NULL,
+  kind             TEXT        NOT NULL,  -- bypass_tap | usage_threshold | punishment_completed | punishment_expired
+  source           TEXT,                  -- coarse only: app | category | web
+  reps_completed   INTEGER,
+  challenge_type   TEXT
+  -- NOTE: deliberately NO app_name / domain column. The identity of blocked
+  -- apps is Screen Time data and must never leave the device (Apple rejects
+  -- apps that exfiltrate FamilyControls data).
+);
+
+ALTER TABLE public.bypass_events ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "select_own_bypass_events"
+  ON public.bypass_events FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "insert_own_bypass_events"
+  ON public.bypass_events FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "update_own_bypass_events"
+  ON public.bypass_events FOR UPDATE
+  USING (auth.uid() = user_id);
+
+CREATE INDEX bypass_events_user_occurred
+  ON public.bypass_events (user_id, occurred_at DESC);
+
+-- ── Account deletion (App Store Guideline 5.1.1(v)) ───────────────────────────
+-- The app calls this via supabase.rpc("delete_account"). It runs as SECURITY
+-- DEFINER (owner privileges) so an anon-key client can delete only its OWN
+-- account. ON DELETE CASCADE on the foreign keys removes challenges +
+-- bypass_events automatically when the auth.users row goes.
+CREATE OR REPLACE FUNCTION public.delete_account()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated';
+  END IF;
+  DELETE FROM auth.users WHERE id = auth.uid();
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_account() TO authenticated;
 ```
 
 Verify it worked: click **Table Editor** in the sidebar — you should see a `challenges` table with the columns above.

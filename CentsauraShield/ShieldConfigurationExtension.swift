@@ -12,6 +12,12 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     private let kWeeklyUnlocks = "weekly_unlock_count"
     private let kUserGoal = "user_goal"
 
+    // PRIVACY: the names of the apps/domains a user opens are Screen Time /
+    // FamilyControls data and must never leave the device. We deliberately do
+    // NOT persist `application.localizedDisplayName` or `webDomain.domain`
+    // anywhere that gets synced — the shield copy is generic and the bypass
+    // event log records only that a bypass happened, not which app.
+
     // MARK: - App
 
     override func configuration(shielding application: Application) -> ShieldConfiguration {

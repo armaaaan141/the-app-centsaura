@@ -3,12 +3,16 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @EnvironmentObject var blocking: BlockingManager
+    @EnvironmentObject var auth: AuthManager
     @State private var showResetConfirm = false
     @State private var showUnlockView = false
     @State private var savedFeedback = false
     @State private var passcodeCopied = false
     @State private var pauseConfirmText = ""
     @State private var showPauseAlert = false
+    @State private var showSignOutConfirm = false
+    @State private var showDeleteAccountConfirm = false
+    @State private var accountActionError: String?
 
     private let pausePhrase = "I understand this pauses my challenge"
     private var pauseUnlocked: Bool { pauseConfirmText.lowercased() == pausePhrase.lowercased() }
@@ -38,7 +42,10 @@ struct SettingsView: View {
                                 .foregroundColor(.centsauraTextPrimary)
                         }
                         Spacer()
-                        CentsauraSphere(size: 44)
+                        Image("CentsauraLogo")
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 44, height: 44)
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 20)
@@ -562,17 +569,18 @@ struct SettingsView: View {
                     }
                     .padding(.horizontal, 20)
 
-                    Text("Centsaura v1.0  ·  Made by chuds and chudettes")
+                    // MARK: Account
+                    accountSection
+
+                    Text("Centsaura v1.0")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary.opacity(0.5))
 
-                    // ╔══════════════════════════════════════════════════════╗
-                    // ║  ⚠️  DEV TESTING — DELETE ENTIRE BLOCK BEFORE RELEASE ║
-                    // ╚══════════════════════════════════════════════════════╝
+                    // Dev tooling compiles into DEBUG builds only — never ships
+                    // to TestFlight or the App Store (Release strips it entirely).
+                    #if DEBUG
                     devTestingSection
-                    // ╔══════════════════════════════════════════════════════╗
-                    // ║                END TESTING SECTION                  ║
-                    // ╚══════════════════════════════════════════════════════╝
+                    #endif
 
                     Spacer(minLength: 120)
                 }
@@ -590,6 +598,42 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showUnlockView) {
             UnlockView().environmentObject(challenge)
+        }
+        .alert("Sign Out?", isPresented: $showSignOutConfirm) {
+            Button("Sign Out", role: .destructive) {
+                Task {
+                    blocking.removeBlock()
+                    challenge.wipeAllLocalData()
+                    try? await auth.signOut()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You'll be signed out and your challenge data on this device will be cleared. Apps will be unblocked.")
+        }
+        .alert("Delete Account?", isPresented: $showDeleteAccountConfirm) {
+            Button("Delete Account", role: .destructive) {
+                Task {
+                    do {
+                        try await auth.deleteAccount()
+                        blocking.removeBlock()
+                        challenge.wipeAllLocalData()
+                    } catch {
+                        accountActionError = auth.friendlyError(error)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes your account and all associated data from our servers. This cannot be undone.")
+        }
+        .alert("Something went wrong", isPresented: Binding(
+            get: { accountActionError != nil },
+            set: { if !$0 { accountActionError = nil } }
+        )) {
+            Button("OK", role: .cancel) { accountActionError = nil }
+        } message: {
+            Text(accountActionError ?? "")
         }
         .alert("Activate Emergency Pause?", isPresented: $showPauseAlert) {
             Button("Activate", role: .destructive) {
@@ -709,6 +753,53 @@ struct SettingsView: View {
     // ╔══════════════════════════════════════════════════════╗
     // ║                END TESTING SECTION                  ║
     // ╚══════════════════════════════════════════════════════╝
+
+    // MARK: - Account Section
+    var accountSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ACCOUNT")
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundColor(.centsauraTextSecondary)
+                .kerning(2.5)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                Button { showSignOutConfirm = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                            .font(.system(size: 16))
+                            .foregroundColor(.centsauraTextPrimary)
+                            .frame(width: 24)
+                        Text("Sign Out")
+                            .font(.system(size: 15, design: .rounded))
+                            .foregroundColor(.centsauraTextPrimary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+                }
+
+                Divider().background(Color.centsauraDivider)
+
+                Button { showDeleteAccountConfirm = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 16))
+                            .foregroundColor(.red)
+                            .frame(width: 24)
+                        Text("Delete Account")
+                            .font(.system(size: 15, design: .rounded))
+                            .foregroundColor(.red)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+                }
+            }
+            .background(Color.centsauraCardBg)
+            .cornerRadius(14)
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.centsauraDivider, lineWidth: 1))
+        }
+        .padding(.horizontal, 20)
+    }
 
     func unlockStepRow(step: String, text: String) -> some View {
         HStack(spacing: 12) {

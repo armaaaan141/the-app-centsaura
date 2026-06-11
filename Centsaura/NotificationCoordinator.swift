@@ -35,6 +35,11 @@ struct CentsauraApp: App {
     private let appGroupDefaults = UserDefaults(suiteName: "group.serenity.centsaura")
 
     init() {
+        // The cinematic intro plays once — skip straight to the app afterwards
+        _splashDone = State(initialValue:
+            UserDefaults(suiteName: "group.serenity.centsaura")?.bool(forKey: "has_seen_intro") ?? false
+        )
+
         // Set delegate early so notification taps are routed before any view renders
         UNUserNotificationCenter.current().delegate = notificationCoordinator
 
@@ -75,6 +80,10 @@ struct CentsauraApp: App {
                             blocking.applyBlock()
                         }
 
+                        // Drain extension-written bypass events from the shared
+                        // container and push them to Supabase
+                        ShieldEventSync.shared.reconcileAndSync()
+
                         // Check if user came from shield tap
                         checkPunishmentPending()
                     }
@@ -92,6 +101,7 @@ struct CentsauraApp: App {
                         // Re-check every time the app comes back to foreground —
                         // onAppear doesn't re-fire when switching back from a blocked app
                         if phase == .active {
+                            ShieldEventSync.shared.reconcileAndSync()
                             checkPunishmentPending()
                             checkEmergencyPauseExpiry()
                             if challenge.challengeActive {

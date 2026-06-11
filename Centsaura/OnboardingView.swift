@@ -14,8 +14,10 @@ struct OnboardingView: View {
     @State private var passcodeCopied = false
     @State private var commitmentText = ""
     @State private var autoBlockWebsites: Bool? = nil
+    @State private var legalScrolledToBottom = false
+    @State private var legalAgreed = false
 
-    let totalPages = 13
+    let totalPages = 14
 
     var body: some View {
         ZStack {
@@ -32,16 +34,17 @@ struct OnboardingView: View {
                     page1.tag(0)
                     page2.tag(1)
                     page3.tag(2)
-                    pageName.tag(3)
-                    pageGoal.tag(4)
-                    pageAccessibility.tag(5)
-                    page4.tag(6)
-                    pageAppLockInfo.tag(7)
-                    page5.tag(8)
-                    page6.tag(9)
-                    page7.tag(10)
-                    page8.tag(11)
-                    pageCommitment.tag(12)
+                    pageLegal.tag(3)
+                    pageName.tag(4)
+                    pageGoal.tag(5)
+                    pageAccessibility.tag(6)
+                    page4.tag(7)
+                    pageAppLockInfo.tag(8)
+                    page5.tag(9)
+                    page6.tag(10)
+                    page7.tag(11)
+                    page8.tag(12)
+                    pageCommitment.tag(13)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -64,7 +67,7 @@ struct OnboardingView: View {
         .onAppear { spherePulse = true }
     
         .familyActivityPicker(isPresented: $showAppPicker, selection: $blocking.activitySelection)
-        .onChange(of: showAppPicker) { isShowing in
+        .onChange(of: showAppPicker) { _, isShowing in
             if !isShowing { blocking.saveSelection() }
         }
     }
@@ -75,21 +78,32 @@ struct OnboardingView: View {
     @ViewBuilder
     var ctaButton: some View {
         switch currentPage {
-        case 0, 1, 2, 5, 9:
+        case 0, 1, 2, 6, 10:
             Button {
                 withAnimation(.spring(response: 0.35)) { currentPage += 1 }
             } label: {
                 Text("Continue").primaryButtonStyle()
             }
 
-        case 7:
+        case 3:
+            let canAccept = legalScrolledToBottom && legalAgreed
+            Button {
+                withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+            } label: {
+                Text(legalScrolledToBottom ? "I Agree — Continue" : "Scroll to Read")
+                    .primaryButtonStyle()
+                    .opacity(canAccept ? 1.0 : 0.38)
+            }
+            .disabled(!canAccept)
+
+        case 8:
             Button {
                 withAnimation(.spring(response: 0.35)) { currentPage += 1 }
             } label: {
                 Text("Got it").primaryButtonStyle()
             }
 
-        case 3:
+        case 4:
             Button {
                 let trimmed = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty {
@@ -102,7 +116,7 @@ struct OnboardingView: View {
             .disabled(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .opacity(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
 
-        case 4:
+        case 5:
             Button {
                 let trimmed = goalText.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty {
@@ -115,8 +129,7 @@ struct OnboardingView: View {
             .disabled(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .opacity(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
 
-        case 6:
-            // FIX: Re-check authorization status after dialog closes
+        case 7:
             Button {
                 isRequestingAuth = true
                 Task {
@@ -177,7 +190,7 @@ struct OnboardingView: View {
                 Text("Centsaura needs Screen Time permission to block apps. Go to Settings → Screen Time and enable it, then try again.")
             }
 
-        case 8:
+        case 9:
             VStack(spacing: 12) {
                 Button { showAppPicker = true } label: {
                     HStack(spacing: 8) {
@@ -199,7 +212,7 @@ struct OnboardingView: View {
                          && blocking.activitySelection.categoryTokens.isEmpty ? 0.5 : 1.0)
             }
 
-        case 10:
+        case 11:
             VStack(spacing: 12) {
                 Button {
                     if let url = URL(string: "App-prefs:SCREEN_TIME") {
@@ -215,7 +228,7 @@ struct OnboardingView: View {
                 }
             }
 
-        case 11:
+        case 12:
             VStack(spacing: 12) {
                 Button {
                     if let url = URL(string: "App-prefs:SCREEN_TIME") {
@@ -235,7 +248,7 @@ struct OnboardingView: View {
                 }
             }
 
-        case 12:
+        case 13:
             let ready = commitmentText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 == commitmentPhrase.lowercased()
             Button {
@@ -351,7 +364,7 @@ struct OnboardingView: View {
                     .font(.system(size: 32, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
                     .multilineTextAlignment(.center)
-                Text("To make your challenge stick, we'll lock app deletion while your challenge is active. You agreed to this — hold yourself to it.")
+                Text("To make this challenge stick, we recommend disabling app deletion during the 30 days. We'll walk you through setting it up yourself in your Screen Time settings — you stay fully in control.")
                     .font(.system(size: 17, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .multilineTextAlignment(.center)
@@ -422,7 +435,10 @@ struct OnboardingView: View {
     var page1: some View {
         VStack(spacing: 28) {
             Spacer()
-            CentsauraSphere(size: 110)
+            Image("CentsauraLogo")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 110, height: 110)
                 .scaleEffect(spherePulse ? 1.05 : 1.0)
                 .animation(.easeInOut(duration: 2.5).repeatForever(autoreverses: true), value: spherePulse)
             VStack(spacing: 10) {
@@ -1068,5 +1084,174 @@ struct OnboardingView: View {
                 .font(.system(size: 16, design: .rounded))
                 .foregroundColor(.centsauraTextPrimary)
         }
+    }
+
+    // MARK: - Page: Legal Consent
+
+    var pageLegal: some View {
+        VStack(spacing: 0) {
+
+            // Fixed header
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(Color.centsauraCoral.opacity(0.12))
+                        .frame(width: 80, height: 80)
+                        .overlay(Circle().stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 1))
+                    Image(systemName: "doc.text.fill")
+                        .font(.system(size: 38, weight: .bold))
+                        .foregroundColor(.centsauraCoral)
+                }
+                .coralGlow()
+                .padding(.top, 28)
+
+                Text("Before We Start")
+                    .font(.system(size: 28, weight: .black, design: .rounded))
+                    .foregroundColor(.centsauraTextPrimary)
+
+                Text("Read our Privacy Policy and Terms of Service. Scroll all the way to the bottom to unlock the Continue button.")
+                    .font(.system(size: 14, design: .rounded))
+                    .foregroundColor(.centsauraTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+
+                HStack(spacing: 6) {
+                    Image(systemName: legalScrolledToBottom ? "checkmark.circle.fill" : "arrow.down.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(legalScrolledToBottom ? "Documents read" : "Scroll to read")
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                }
+                .foregroundColor(legalScrolledToBottom ? Color(hex: "34C759") : .centsauraTextSecondary.opacity(0.6))
+                .animation(.easeOut(duration: 0.3), value: legalScrolledToBottom)
+                .padding(.bottom, 6)
+            }
+
+            // Scrollable legal content
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 0) {
+
+                    // ── PRIVACY POLICY ──────────────────────
+                    legalDocHeader("PRIVACY POLICY")
+
+                    legalBlock(heading: "The Short Version",
+                        body: "Most of what Centsaura records about your behavior — journal entries, moods, vault items, savings figures — stays on your device only. Your account email and your challenge progress (streak, days, and a record that a bypass occurred) sync to your account so they survive a reinstall. We never receive which apps or websites you block, and we never sell anything.")
+
+                    legalBlock(heading: "What We Collect",
+                        body: "• Email address and password — handled by our authentication provider, Supabase\n• Challenge progress synced to your account: streak, days completed, and bypass events (time, a coarse type, and any exercise reps completed) — protected by row-level security so only you can read it\n• Journal entries, emotions, moods, vault items, savings amounts, and goals — stored locally on your device only, never transmitted\n• Camera: activated in real-time for rep counting only. No images, video, or biometric data are recorded, saved, or transmitted. Processing is done entirely in device memory and discarded after each rep.\n• Screen Time selections and any blocked-app attempts: kept entirely on your device via Apple's system. We never receive which apps or websites you choose to block.")
+
+                    legalBlock(heading: "What We Do Not Collect",
+                        body: "No location data. No contacts. No health data. No advertising identifiers. No analytics SDK. No crash telemetry. No browsing history. No social network data.")
+
+                    legalBlock(heading: "How We Use Your Information",
+                        body: "Your email is used only for account login and recovery. All behavioral data powers the app's features locally on your device. We do not use your information for advertising, profiling, or sale to any third party.")
+
+                    legalBlock(heading: "Third Parties",
+                        body: "Supabase, Inc. processes your email address and hashed password for authentication. No other third party receives your data. We do not sell, share, or broker your personal information.")
+
+                    legalBlock(heading: "Your Rights",
+                        body: "You may request access, correction, or deletion of your account data at any time. EU/EEA residents have additional rights under GDPR including portability and the right to lodge a complaint. California residents have rights under CCPA. Contact us at the email below to exercise any right.")
+
+                    legalBlock(heading: "Minors",
+                        body: "Centsaura is for users 13 and older. We do not knowingly collect data from anyone under 13. If you are between 13 and 17, you may use Centsaura only with the knowledge and consent of a parent or guardian, who is responsible for supervising the physical-activity challenges.")
+
+                    legalBlock(heading: "Data Retention",
+                        body: "Account data (email) is retained until you request account deletion. On-device data is removed when you delete the app. Request account deletion by emailing us.")
+
+                    legalBlock(heading: "Changes",
+                        body: "We will notify you of material changes by email or in-app notice at least 14 days before they take effect. Continued use after the effective date constitutes acceptance.")
+
+                    // Divider
+                    Rectangle()
+                        .fill(Color.centsauraDivider)
+                        .frame(height: 1)
+                        .padding(.vertical, 20)
+
+                    // ── TERMS OF SERVICE ─────────────────────
+                    legalDocHeader("TERMS OF SERVICE")
+
+                    legalBlock(heading: "Who Can Use Centsaura",
+                        body: "You must be 13 or older. By using Centsaura you confirm you meet this requirement. If you are between 13 and 17, you confirm that a parent or guardian has agreed to these terms on your behalf and supervises your use of the physical-activity challenges.")
+
+                    legalBlock(heading: "What Centsaura Is",
+                        body: "Centsaura is a personal finance habit tool — not a financial advisor, therapist, or medical device. Nothing in the app is professional advice. No specific financial or behavioral outcome is guaranteed.")
+
+                    legalBlock(heading: "Physical Activity",
+                        body: "Challenge features include push-ups, squats, sit-ups, and wall sits. By using these features you confirm you are voluntarily choosing to exercise and are solely responsible for your physical safety. Consult a physician before starting any exercise program. If you are under 18, a parent or guardian must approve and supervise your use of these features. Team Centsaura is not responsible for any injury resulting from use of the exercise features. Non-physical, text-based challenges are always available as an alternative — you can switch to them at any time in Settings if physical exercise is not appropriate for you.")
+
+                    legalBlock(heading: "Screen Time Access",
+                        body: "Centsaura uses Apple's Screen Time API under your explicit authorization. You can revoke this at any time through Settings → Screen Time. Centsaura does not control your device — all restrictions operate through Apple's own system under your authorization.")
+
+                    legalBlock(heading: "Acceptable Use",
+                        body: "You may not use Centsaura for unlawful purposes, create multiple accounts to circumvent features, or attempt to reverse engineer or tamper with the app.")
+
+                    legalBlock(heading: "Intellectual Property",
+                        body: "All Centsaura content — name, logo, design, code, challenge structure — is owned by Team Centsaura. Your personal content (journals, vault items) belongs to you.")
+
+                    legalBlock(heading: "Limitation of Liability",
+                        body: "Team Centsaura's total liability to you shall not exceed the amount you paid in the 12 months before a claim (or $10 USD if no payment was made). We are not liable for indirect, incidental, or consequential damages.")
+
+                    legalBlock(heading: "Governing Law",
+                        body: "These Terms are governed by applicable law. Contact us at the email address listed in the app to resolve disputes informally before filing any formal claim.")
+
+                    legalBlock(heading: "Changes to Terms",
+                        body: "Material changes will be communicated by email at least 14 days before taking effect. Continued use after that date constitutes acceptance.")
+
+                    // Agreement checkbox
+                    Button {
+                        withAnimation(.spring(response: 0.3)) { legalAgreed.toggle() }
+                    } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: legalAgreed ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 22))
+                                .foregroundColor(legalAgreed ? .centsauraCoral : .centsauraTextSecondary)
+                                .animation(.spring(response: 0.3), value: legalAgreed)
+                            Text("I have read and agree to the Privacy Policy and Terms of Service.")
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundColor(.centsauraTextPrimary)
+                                .multilineTextAlignment(.leading)
+                            Spacer()
+                        }
+                        .padding(16)
+                        .background(legalAgreed ? Color.centsauraCoral.opacity(0.08) : Color.centsauraCardBg)
+                        .cornerRadius(14)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(legalAgreed ? Color.centsauraCoral.opacity(0.4) : Color.centsauraDivider, lineWidth: 1.5)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 12)
+
+                    // Scroll-to-bottom detector
+                    Color.clear
+                        .frame(height: 1)
+                        .onAppear { legalScrolledToBottom = true }
+                        .padding(.bottom, 24)
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private func legalDocHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 11, weight: .black, design: .rounded))
+            .foregroundColor(.centsauraCoral)
+            .kerning(3)
+            .padding(.vertical, 14)
+    }
+
+    private func legalBlock(heading: String, body: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(heading)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+            Text(body)
+                .font(.system(size: 12, design: .rounded))
+                .foregroundColor(.centsauraTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .lineSpacing(3)
+        }
+        .padding(.bottom, 14)
     }
 }

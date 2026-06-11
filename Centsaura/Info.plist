@@ -29,9 +29,7 @@
 	<string>Centsaura uses your camera to track exercise reps during your challenge.</string>
 	<key>NSFamilyControlsUsageDescription</key>
 	<string>Centsaura uses Screen Time to block shopping apps and websites during your no-spend challenge.</string>
-	<key>NSUserNotificationUsageDescription</key>
-	<string>Centsaura sends reminders when you attempt to access a blocked app and when challenge milestones are reached.</string>
-	<key>UIApplicationSceneManifest</key>
+<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>

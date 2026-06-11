@@ -3,6 +3,9 @@ import SwiftUI
 struct JournalView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @State private var showNewEntry = false
+    @State private var selectedTab: JournalTab = .log
+
+    enum JournalTab { case log, insights }
 
     var body: some View {
         ZStack {
@@ -22,59 +25,256 @@ struct JournalView: View {
                             .foregroundColor(.centsauraTextPrimary)
                     }
                     Spacer()
-                    Button { showNewEntry = true } label: {
-                        ZStack {
-                            Circle()
-                                .fill(CentsauraGradients.coral)
-                                .frame(width: 40, height: 40)
-                                .coralGlow()
-                            Image(systemName: "plus")
-                                .font(.system(size: 17, weight: .bold))
-                                .foregroundColor(Color.centsauraTextInverted)
+                    if selectedTab == .log {
+                        Button { showNewEntry = true } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(CentsauraGradients.coral)
+                                    .frame(width: 40, height: 40)
+                                    .coralGlow()
+                                Image(systemName: "plus")
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundColor(Color.centsauraTextInverted)
+                            }
                         }
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
+                .padding(.bottom, 12)
+
+                // MARK: Segmented Picker
+                Picker("", selection: $selectedTab) {
+                    Text("Log").tag(JournalTab.log)
+                    Text("Insights").tag(JournalTab.insights)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 16)
 
-                if challenge.journalEntries.isEmpty {
-                    Spacer()
-                    VStack(spacing: 18) {
-                        CentsauraSphere(size: 70)
-                        VStack(spacing: 6) {
-                            Text("No entries yet")
-                                .font(.system(size: 18, weight: .bold, design: .rounded))
-                                .foregroundColor(.centsauraTextPrimary)
-                            Text("Log how you're feeling about\nyour spending journey.")
-                                .font(.system(size: 14, design: .rounded))
-                                .foregroundColor(.centsauraTextSecondary)
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(2)
-                        }
-                        Button { showNewEntry = true } label: {
-                            Text("Write first entry").primaryButtonStyle()
-                        }
-                        .padding(.horizontal, 40)
-                        .padding(.top, 4)
-                    }
-                    Spacer()
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 8) {
-                            ForEach(challenge.journalEntries) { entry in
-                                JournalEntryRow(entry: entry)
+                // MARK: Content
+                if selectedTab == .log {
+                    if challenge.journalEntries.isEmpty {
+                        Spacer()
+                        VStack(spacing: 18) {
+                            Image("CentsauraLogo")
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 70, height: 70)
+                            VStack(spacing: 6) {
+                                Text("No entries yet")
+                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .foregroundColor(.centsauraTextPrimary)
+                                Text("Log how you're feeling about\nyour spending journey.")
+                                    .font(.system(size: 14, design: .rounded))
+                                    .foregroundColor(.centsauraTextSecondary)
+                                    .multilineTextAlignment(.center)
+                                    .lineSpacing(2)
                             }
+                            Button { showNewEntry = true } label: {
+                                Text("Write first entry").primaryButtonStyle()
+                            }
+                            .padding(.horizontal, 40)
+                            .padding(.top, 4)
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 120)
+                        Spacer()
+                    } else {
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 8) {
+                                ForEach(challenge.journalEntries) { entry in
+                                    JournalEntryRow(entry: entry)
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 120)
+                        }
                     }
+                } else {
+                    JournalInsightsView().environmentObject(challenge)
                 }
             }
         }
         .sheet(isPresented: $showNewEntry) {
             NewJournalEntrySheet().environmentObject(challenge)
         }
+    }
+}
+
+// MARK: - Journal Insights View
+
+struct JournalInsightsView: View {
+    @EnvironmentObject var challenge: ChallengeManager
+
+    private let weekdays = ["S", "M", "T", "W", "T", "F", "S"]
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+
+                if challenge.journalEntries.isEmpty {
+                    VStack(spacing: 12) {
+                        Spacer().frame(height: 40)
+                        Image(systemName: "chart.bar.xaxis")
+                            .font(.system(size: 40))
+                            .foregroundColor(.centsauraTextSecondary)
+                        Text("Add journal entries to see your patterns.")
+                            .font(.system(size: 15, design: .rounded))
+                            .foregroundColor(.centsauraTextSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                } else {
+
+                    // ── Stat row ──────────────────────────────────────────
+                    HStack(spacing: 8) {
+                        insightStat(value: "\(challenge.journalEntries.count)", label: "entries")
+                        insightStat(
+                            value: String(format: "%.1f", challenge.avgTemptationThisWeek > 0 ? challenge.avgTemptationThisWeek : Double(challenge.journalEntries.first?.temptationLevel ?? 0)),
+                            label: "avg\ntemptation"
+                        )
+                        insightStat(value: "\(challenge.bypassesThisWeek)", label: "bypasses\nthis week")
+                        insightStat(value: "\(challenge.copingWinsCount)", label: "coping\nwins")
+                    }
+                    .padding(.horizontal, 20)
+
+                    // ── Weekly temptation bar chart ───────────────────────
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("TEMPTATION BY DAY")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundColor(.centsauraTextSecondary)
+                            .kerning(2)
+
+                        let byDay = challenge.temptationByWeekday
+                        let maxVal = byDay.max() ?? 1
+
+                        HStack(alignment: .bottom, spacing: 6) {
+                            ForEach(0..<7, id: \.self) { i in
+                                VStack(spacing: 4) {
+                                    ZStack(alignment: .bottom) {
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .fill(Color.centsauraDivider)
+                                            .frame(height: 80)
+                                        if byDay[i] > 0 {
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .fill(byDay[i] >= 4 ? Color.centsauraCoral : Color.centsauraCoral.opacity(0.35 + byDay[i] * 0.1))
+                                                .frame(height: CGFloat(byDay[i] / max(maxVal, 1)) * 80)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    Text(weekdays[i])
+                                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                        .foregroundColor(.centsauraTextSecondary)
+                                }
+                            }
+                        }
+                    }
+                    .centsauraCard()
+                    .padding(.horizontal, 20)
+
+                    // ── Mood trend (last 14 entries) ──────────────────────
+                    if challenge.journalEntries.count >= 3 {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("MOOD TREND")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundColor(.centsauraTextSecondary)
+                                .kerning(2)
+
+                            let recent = Array(challenge.journalEntries.prefix(14).reversed())
+                            let scores = recent.map { challenge.moodScore($0.mood) }
+
+                            GeometryReader { geo in
+                                let w = geo.size.width
+                                let h: CGFloat = 60
+                                let step = scores.count > 1 ? w / CGFloat(scores.count - 1) : w
+                                let points: [CGPoint] = scores.enumerated().map { idx, score in
+                                    CGPoint(x: CGFloat(idx) * step, y: h - (CGFloat(score - 1) / 4.0) * h)
+                                }
+
+                                ZStack {
+                                    Path { path in
+                                        guard points.count > 1 else { return }
+                                        path.move(to: CGPoint(x: points[0].x, y: h))
+                                        path.addLine(to: points[0])
+                                        for p in points.dropFirst() { path.addLine(to: p) }
+                                        path.addLine(to: CGPoint(x: points.last!.x, y: h))
+                                        path.closeSubpath()
+                                    }
+                                    .fill(Color.centsauraGold.opacity(0.10))
+
+                                    Path { path in
+                                        guard points.count > 1 else { return }
+                                        path.move(to: points[0])
+                                        for p in points.dropFirst() { path.addLine(to: p) }
+                                    }
+                                    .stroke(Color.centsauraGold, lineWidth: 2)
+
+                                    ForEach(points.indices, id: \.self) { i in
+                                        Circle()
+                                            .fill(Color.centsauraGold)
+                                            .frame(width: 6, height: 6)
+                                            .position(points[i])
+                                    }
+                                }
+                                .frame(height: h)
+                            }
+                            .frame(height: 60)
+
+                            HStack {
+                                Text("😰 low")
+                                    .font(.system(size: 10, design: .rounded))
+                                    .foregroundColor(.centsauraTextSecondary)
+                                Spacer()
+                                Text("😌 high")
+                                    .font(.system(size: 10, design: .rounded))
+                                    .foregroundColor(.centsauraTextSecondary)
+                            }
+                        }
+                        .centsauraCard()
+                        .padding(.horizontal, 20)
+                    }
+
+                    // ── Hardest day callout ───────────────────────────────
+                    if let hardestDay = challenge.hardestWeekdayName {
+                        HStack(spacing: 12) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(.centsauraCoral)
+                                .font(.system(size: 18))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Toughest day: \(hardestDay)")
+                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .foregroundColor(.centsauraTextPrimary)
+                                Text("Plan ahead — avoid triggers on \(hardestDay)s.")
+                                    .font(.system(size: 12, design: .rounded))
+                                    .foregroundColor(.centsauraTextSecondary)
+                            }
+                            Spacer()
+                        }
+                        .centsauraCard()
+                        .padding(.horizontal, 20)
+                    }
+                }
+
+                Spacer().frame(height: 120)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func insightStat(value: String, label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.system(size: 22, weight: .black, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+            Text(label)
+                .font(.system(size: 10, design: .rounded))
+                .foregroundColor(.centsauraTextSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(Color.centsauraCardBg)
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.centsauraDivider, lineWidth: 1))
     }
 }
 

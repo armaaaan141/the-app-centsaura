@@ -235,7 +235,10 @@ struct CertificateCard: View {
                     .frame(width: 64, height: 64)
                     .blur(radius: 8)
 
-                CentsauraSphere(size: 40)
+                Image("CentsauraLogo")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 40, height: 40)
             }
             .padding(.top, 12)
             .padding(.trailing, 16)
