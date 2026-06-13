@@ -103,6 +103,41 @@ CREATE POLICY "update_own_bypass_events"
 CREATE INDEX bypass_events_user_occurred
   ON public.bypass_events (user_id, occurred_at DESC);
 
+-- ── cost_events table (Cost Receipt + Reflection Gate / V4 flywheel) ──────────
+-- One row per reflection/bypass decision. The app queues events locally and
+-- upserts on client_event_id so a row is never lost or duplicated.
+CREATE TABLE public.cost_events (
+  id                       UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_event_id          UUID        NOT NULL UNIQUE,
+  user_id                  UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  occurred_at              TIMESTAMPTZ NOT NULL,
+  token_key                TEXT        NOT NULL,  -- opaque serialized Screen Time token; NEVER an app name
+  shield_shown_count       INTEGER     NOT NULL,
+  reflection_text          TEXT,                   -- the user's own words; nullable
+  outcome                  TEXT        NOT NULL CHECK (outcome IN ('proceeded','stayedBlocked','didPushups')),
+  unlock_duration_granted  INTEGER     NOT NULL DEFAULT 0  -- seconds
+  -- PRIVACY: token_key is opaque. No app name/domain column — Screen Time
+  -- identity must never leave the device.
+);
+
+ALTER TABLE public.cost_events ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "select_own_cost_events"
+  ON public.cost_events FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "insert_own_cost_events"
+  ON public.cost_events FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "update_own_cost_events"
+  ON public.cost_events FOR UPDATE
+  USING (auth.uid() = user_id);
+
+CREATE INDEX cost_events_user_occurred
+  ON public.cost_events (user_id, occurred_at DESC);
+
 -- ── Account deletion (App Store Guideline 5.1.1(v)) ───────────────────────────
 -- The app calls this via supabase.rpc("delete_account"). It runs as SECURITY
 -- DEFINER (owner privileges) so an anon-key client can delete only its OWN

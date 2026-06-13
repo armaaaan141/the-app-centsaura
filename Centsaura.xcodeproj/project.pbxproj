@@ -116,6 +116,11 @@
 			path = CentsauraShield;
 			sourceTree = "<group>";
 		};
+		AA000000000000000014AA /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		D032EF2C2FAD7B7F00B453EE /* Centsaura */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -166,6 +171,7 @@
 				AA000000000000000011AA /* CentsauraMonitor */,
 				AA000000000000000012AA /* CentsauraShieldAction */,
 				AA000000000000000013AA /* CentsauraShield */,
+				AA000000000000000014AA /* Shared */,
 				D032EF2B2FAD7B7F00B453EE /* Products */,
 			);
 			sourceTree = "<group>";
@@ -220,6 +226,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AA000000000000000012AA /* CentsauraShieldAction */,
+				AA000000000000000014AA /* Shared */,
 			);
 			name = CentsauraShieldAction;
 			packageProductDependencies = (
@@ -242,6 +249,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AA000000000000000013AA /* CentsauraShield */,
+				AA000000000000000014AA /* Shared */,
 			);
 			name = CentsauraShield;
 			packageProductDependencies = (
@@ -267,6 +275,7 @@
 				AA000000000000000083AA /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				AA000000000000000014AA /* Shared */,
 				D032EF2C2FAD7B7F00B453EE /* Centsaura */,
 			);
 			name = Centsaura;

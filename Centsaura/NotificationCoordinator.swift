@@ -54,6 +54,7 @@ struct CentsauraApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashDone = false
     @State private var showPunishment = false
+    @State private var showReflection = false
     @State private var showDeadlineExpiredAlert = false
     @State private var showDay31 = false
 
@@ -99,20 +100,37 @@ struct CentsauraApp: App {
                         UnlockView()
                             .environmentObject(challenge)
                     }
+                    .sheet(isPresented: $showReflection) {
+                        ReflectionGateView(onDoPushups: {
+                            showReflection = false
+                            // Hand off to the existing QuickPose challenge as the
+                            // escalation alternative to writing.
+                            challenge.triggerPunishment()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                showPunishment = true
+                            }
+                        })
+                        .environmentObject(challenge)
+                        .environmentObject(blocking)
+                        // Force one of the three logged choices — a swipe-dismiss
+                        // would escape the gate AND skip the event log.
+                        .interactiveDismissDisabled()
+                    }
                     .onAppear {
                         // Request notification permission so shield taps can fire banners
                         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
 
                         // Re-apply block on every launch if challenge is active
+                        // (honors an active timed unlock).
                         if challenge.challengeActive {
-                            blocking.applyBlock()
+                            blocking.enforceBlockState()
                         }
 
-                        // Drain extension-written bypass events from the shared
-                        // container and push them to Supabase
+                        // Drain extension-written bypass + cost events and push to Supabase
                         ShieldEventSync.shared.reconcileAndSync()
 
-                        // Check if user came from shield tap
+                        // Check if user came from a shield tap
+                        checkReflectionPending()
                         checkPunishmentPending()
                     }
                     .alert("Streak Reset.", isPresented: $showDeadlineExpiredAlert) {
@@ -121,24 +139,30 @@ struct CentsauraApp: App {
                         Text("You had 3 hours to complete your punishment challenge and didn't open the app. Your streak has been reset.")
                     }
                     .onOpenURL { url in
-                        if url.scheme == "centsaura", url.host == "punishment" {
-                            showPunishment = true
+                        if url.scheme == "centsaura" {
+                            if url.host == "reflect" {
+                                checkReflectionPending()
+                            } else if url.host == "punishment" {
+                                showPunishment = true
+                            }
                         }
                     }
                     .onReceive(NotificationCenter.default.publisher(for: .centsauraChallengeRequested)) { _ in
                         // Darwin nudge arrived while the app is alive — surface
-                        // the challenge immediately instead of waiting for foreground.
-                        if scenePhase == .active { checkPunishmentPending() }
+                        // the gate immediately instead of waiting for foreground.
+                        if scenePhase == .active { checkReflectionPending() }
                     }
                     .onChange(of: scenePhase) { _, phase in
                         // Re-check every time the app comes back to foreground —
                         // onAppear doesn't re-fire when switching back from a blocked app
                         if phase == .active {
                             ShieldEventSync.shared.reconcileAndSync()
+                            checkReflectionPending()
                             checkPunishmentPending()
                             checkEmergencyPauseExpiry()
+                            // Respect an active timed unlock; otherwise re-apply.
                             if challenge.challengeActive {
-                                blocking.applyBlock()
+                                blocking.enforceBlockState()
                             }
                         }
                     }
@@ -180,6 +204,14 @@ struct CentsauraApp: App {
         }
     }
 
+    // MARK: - Reflection Gate Pending Check
+
+    private func checkReflectionPending() {
+        guard appGroupDefaults?.bool(forKey: CostReceiptKeys.reflectionPending) == true else { return }
+        guard !showReflection else { return }
+        showReflection = true
+    }
+
     // MARK: - Punishment Pending Check
 
     private func checkPunishmentPending() {
@@ -191,6 +223,11 @@ struct CentsauraApp: App {
         }
 
         guard appGroupDefaults?.bool(forKey: "punishment_pending") == true else { return }
+
+        // The reflection gate takes precedence — don't stack the pushup sheet
+        // under it. (The gate's "do push-ups" path clears reflection-pending
+        // before arming punishment, so the chained hand-off still works.)
+        guard appGroupDefaults?.bool(forKey: CostReceiptKeys.reflectionPending) != true, !showReflection else { return }
 
         // Don't re-show or re-log if the sheet is already on screen.
         guard !showPunishment else { return }

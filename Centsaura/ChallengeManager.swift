@@ -511,6 +511,17 @@ class ChallengeManager: ObservableObject {
         saveToDefaults()
     }
 
+    /// Escalation path from the reflection gate: the user chose push-ups instead
+    /// of writing. Arm the existing QuickPose challenge (UnlockView reads these).
+    func triggerPunishment() {
+        currentChallengeType = .pushups
+        defaults.set(true, forKey: "punishment_pending")
+        if defaults.object(forKey: "punishment_deadline") == nil {
+            defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
+        }
+        defaults.synchronize()
+    }
+
     func triggerHardBlock() {
         let calendar = Calendar.current
         let endOfDay = calendar.date(
@@ -738,6 +749,21 @@ class ChallengeManager: ObservableObject {
     /// and the action extension echoes it into the pending-challenge payload.
     func publishShieldHandoffState() {
         defaults.set(repsRequired, forKey: "next_required_reps")
+        // NOTE: cr_hourly_wage is deliberately NOT mirrored from the default
+        // hourlyWage (15) — that would force the receipt into Tier 2 for users
+        // who never set a wage. It is written only by explicit user input
+        // (onboarding wage page / settings) so "skip" → Tiers 3/4.
+    }
+
+    /// Explicit wage entry from onboarding/settings. `nil` clears it (→ Tiers 3/4).
+    func setCostReceiptWage(_ wage: Double?) {
+        if let wage, wage > 0 {
+            hourlyWage = wage
+            defaults.set(wage, forKey: CostReceiptKeys.hourlyWage)
+        } else {
+            defaults.set(0.0, forKey: CostReceiptKeys.hourlyWage)
+        }
+        defaults.synchronize()
     }
 
     /// Clears the pending-challenge handoff written by the shield action extension.

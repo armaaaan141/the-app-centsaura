@@ -3,6 +3,7 @@ import FamilyControls
 import ManagedSettings
 import DeviceActivity
 import Combine
+import UserNotifications
 
 // Activity name used to keep the block alive via DeviceActivityMonitor.
 // The monitor extension calls applyStoredBlock() in intervalDidStart,
@@ -146,6 +147,85 @@ class BlockingManager: ObservableObject {
         isBlocking = false
         defaults.set(false, forKey: kIsBlocking)
         defaults.set(false, forKey: kBlockDefaultWebsites)
+    }
+
+    // MARK: - Timed Unlock (Cost Receipt "Proceed for N min")
+
+    /// True while a granted unlock window is still open.
+    var hasActiveUnlock: Bool {
+        guard let until = defaults.object(forKey: CostReceiptKeys.unlockUntil) as? Date else { return false }
+        return Date() < until
+    }
+
+    /// Grant a timed unlock for a single app (or, if the token can't be decoded,
+    /// lift the app shield entirely for the window). Re-blocking happens on the
+    /// next foreground via `enforceBlockState()` plus a scheduled reminder —
+    /// only the main app can call ManagedSettingsStore, so an unlock can overstay
+    /// if the user never reopens Centsaura. That is a known V1 limitation.
+    func grantTimedUnlock(tokenData: Data?, minutes: Int) {
+        guard isAuthorized else { return }
+        let until = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        defaults.set(until, forKey: CostReceiptKeys.unlockUntil)
+        if let tokenData { defaults.set(tokenData, forKey: CostReceiptKeys.unlockToken) }
+        else { defaults.removeObject(forKey: CostReceiptKeys.unlockToken) }
+        applyShield(excludingUnlocked: true)
+
+        // Nudge the user back when the window closes (the app re-blocks on the
+        // foreground this notification produces).
+        let content = UNMutableNotificationContent()
+        content.title = "Time's up"
+        content.body = "Your unlock window closed. Open Centsaura — the block is back on."
+        content.sound = .default
+        content.categoryIdentifier = "CENTSAURA_PUNISHMENT"
+        content.userInfo = ["url": "centsaura://reflect"]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(max(60, minutes * 60)), repeats: false)
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "unlock-expired", content: content, trigger: trigger),
+            withCompletionHandler: nil
+        )
+    }
+
+    /// Call on every foreground. Clears an expired unlock and re-applies the full
+    /// block; while an unlock is active, applies the block MINUS the unlocked app
+    /// so re-applying on foreground doesn't slam the door the user just earned.
+    func enforceBlockState() {
+        guard isAuthorized else { return }
+        if defaults.object(forKey: CostReceiptKeys.unlockUntil) != nil {
+            if hasActiveUnlock {
+                applyShield(excludingUnlocked: true)
+                return
+            }
+            // Expired — clean up and fully re-block.
+            defaults.removeObject(forKey: CostReceiptKeys.unlockUntil)
+            defaults.removeObject(forKey: CostReceiptKeys.unlockToken)
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["unlock-expired"])
+        }
+        if isBlocking { applyBlock() }
+    }
+
+    /// Apply the app shield, optionally subtracting the currently-unlocked token.
+    private func applyShield(excludingUnlocked: Bool) {
+        var apps = activitySelection.applicationTokens
+        if excludingUnlocked,
+           let data = defaults.data(forKey: CostReceiptKeys.unlockToken),
+           let token = try? PropertyListDecoder().decode(ApplicationToken.self, from: data) {
+            apps.remove(token)
+        }
+        store.shield.applications = apps.isEmpty ? nil : apps
+        store.shield.applicationCategories = activitySelection.categoryTokens.isEmpty
+            ? nil : .specific(activitySelection.categoryTokens)
+        store.shield.webDomains = activitySelection.webDomainTokens.isEmpty
+            ? nil : activitySelection.webDomainTokens
+        // Mirror applyBlock()'s default-shopping-domains filter so it isn't
+        // dropped during an unlock window.
+        if blockDefaultWebsites {
+            let blockedDomains = Set(BlockingManager.defaultShoppingDomains.map { WebDomain(domain: $0) })
+            store.webContent.blockedByFilter = .specific(blockedDomains)
+        } else {
+            store.webContent.blockedByFilter = nil
+        }
+        isBlocking = true
+        defaults.set(true, forKey: kIsBlocking)
     }
 
     /// Single call to kick off the challenge — call this at the end of onboarding
