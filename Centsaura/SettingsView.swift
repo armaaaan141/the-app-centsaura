@@ -665,6 +665,9 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 4)
 
+            // ── Shield Extension Heartbeat (diagnostic) ───
+            shieldHeartbeatRow
+
             // ── Day Controls ──────────────────────────────
             VStack(spacing: 0) {
                 HStack {
@@ -730,6 +733,46 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+    }
+
+    // Reads the shield extension's heartbeat from the shared App Group.
+    // Tap "Refresh" after opening a blocked app: if the count went up, iOS is
+    // invoking the shield extension (so a gray shield = config issue). If it
+    // stays at 0 / never moves, iOS is NOT loading the extension at all
+    // (signing / registration / install problem).
+    @State private var shieldRunCount = 0
+    @State private var shieldLastRun: Date? = nil
+
+    var shieldHeartbeatRow: some View {
+        let group = UserDefaults(suiteName: "group.serenity.centsaura")
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "shield.lefthalf.filled")
+                    .foregroundColor(.orange)
+                Text("Shield extension runs: \(shieldRunCount)")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundColor(.centsauraTextPrimary)
+                Spacer()
+                Button("Refresh") {
+                    shieldRunCount = group?.integer(forKey: "shield_ext_run_count") ?? 0
+                    shieldLastRun = group?.object(forKey: "shield_ext_last_run") as? Date
+                }
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(.orange)
+            }
+            Text(shieldLastRun.map { "Last ran: \($0.formatted(date: .omitted, time: .standard))" }
+                 ?? "Never run — open a blocked app, then tap Refresh")
+                .font(.system(size: 11, design: .rounded))
+                .foregroundColor(.centsauraTextSecondary)
+        }
+        .padding(16)
+        .background(Color.orange.opacity(0.06))
+        .cornerRadius(14)
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.25), lineWidth: 1))
+        .onAppear {
+            shieldRunCount = group?.integer(forKey: "shield_ext_run_count") ?? 0
+            shieldLastRun = group?.object(forKey: "shield_ext_last_run") as? Date
+        }
     }
 
     func devRow(label: String, icon: String, action: @escaping () -> Void) -> some View {

@@ -21,25 +21,39 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     // MARK: - App
 
     override func configuration(shielding application: Application) -> ShieldConfiguration {
-        buildShield()
+        recordHeartbeat()
+        return buildShield()
     }
 
     // MARK: - App in Category
 
     override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
-        buildShield()
+        recordHeartbeat()
+        return buildShield()
     }
 
     // MARK: - Web Domain
 
     override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
-        buildShield()
+        recordHeartbeat()
+        return buildShield()
     }
 
     // MARK: - Web Domain in Category
 
     override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
-        buildShield()
+        recordHeartbeat()
+        return buildShield()
+    }
+
+    // DIAGNOSTIC: proves whether iOS is actually invoking this extension.
+    // Every time the system asks for a shield config, stamp the shared
+    // container. The main app's debug panel reads this back. If the count
+    // climbs when a blocked app is opened, the extension runs; if it never
+    // moves, iOS isn't loading the extension at all (signing/registration).
+    private func recordHeartbeat() {
+        defaults.set(Date(), forKey: "shield_ext_last_run")
+        defaults.set(defaults.integer(forKey: "shield_ext_run_count") + 1, forKey: "shield_ext_run_count")
     }
 
     // MARK: - Build Shield
