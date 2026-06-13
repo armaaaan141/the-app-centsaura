@@ -78,6 +78,7 @@ Key shared defaults:
 - FamilyControls requires a real device — simulator won't work
 - `ShieldConfigurationDataSource` methods use `Application`, `ActivityCategory`, `WebDomain` and must use `override`
 - `ShieldActionDelegate` methods use the TOKEN types (`ApplicationToken`, `ActivityCategoryToken`, `WebDomainToken`) and must use `override` — non-override methods with `Application`/`WebDomain` params compile but are never called (this bug silently killed the whole bypass flow once)
+- Shield extensions' `NSExtensionPointIdentifier` must be exactly `com.apple.ManagedSettingsUI.shield-configuration-service` (CentsauraShield) and `com.apple.ManagedSettingsUI.shield-action-service` (CentsauraShieldAction). Wrong/invented identifiers make iOS silently never load the extension — builds + embeds fine, heartbeat (`shield_ext_run_count`) never increments, no logs under process `CentsauraShield`, default gray shield shows, and App Store Connect rejects the build. Diagnose via Settings → Dev Testing "Shield extension runs" counter or Console.app filtered on process `CentsauraShield`.
 - `GENERATE_INFOPLIST_FILE = NO` for all targets — manual Info.plist files used
 - Main target builds with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + `MemberImportVisibility` — new files using Supabase need an explicit `import Supabase`
 - Rep-engine tests: `swiftc -o /tmp/reptest Centsaura/RepCountingEngine.swift CentsauraTests/RepCountingEngineCLITests.swift && /tmp/reptest`
