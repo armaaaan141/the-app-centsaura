@@ -4,19 +4,36 @@ import UIKit
 
 // MARK: - ShieldConfigurationExtension
 // Lives in the CentsauraShield target
-// Controls what the shield screen LOOKS like when a blocked app is opened
+// Controls what the shield screen LOOKS like when a blocked app is opened.
+//
+// HARD CONSTRAINT (App Review 2.5.1): ShieldConfiguration can only customize
+// backgroundColor, backgroundBlurStyle, icon, title, subtitle, the primary
+// button (label + background color), and the secondary button label. There is
+// no custom layout or custom shield shape — we design entirely within these
+// fields. Do not attempt private API or a custom full-screen surface.
 
 class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     private let defaults = UserDefaults(suiteName: "group.serenity.centsaura") ?? .standard
     private let kWeeklyUnlocks = "weekly_unlock_count"
-    private let kUserGoal = "user_goal"
+    private let kNextReps = "next_required_reps"
+
+    // Brand tokens (design system v2). Kept in-file because the extension
+    // target does not link the main app's CentsauraGradients.
+    private let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)   // #E8604A
+    private let textPrimary = UIColor(red: 0.94, green: 0.92, blue: 0.91, alpha: 1.0) // #F0EBE8
+    private let textSecondary = UIColor(red: 0.78, green: 0.74, blue: 0.72, alpha: 1.0)
+    // Near-opaque warm near-black. High alpha so the dark blur cannot let a
+    // bright shopping app behind it wash out the text contrast (HIG: maintain
+    // 4.5:1 against the *blurred* result, not just the solid color).
+    private let surface = UIColor(red: 0.07, green: 0.066, blue: 0.062, alpha: 0.97)
 
     // PRIVACY: the names of the apps/domains a user opens are Screen Time /
     // FamilyControls data and must never leave the device. We deliberately do
-    // NOT persist `application.localizedDisplayName` or `webDomain.domain`
-    // anywhere that gets synced — the shield copy is generic and the bypass
-    // event log records only that a bypass happened, not which app.
+    // NOT read or persist `application.localizedDisplayName` / `webDomain.domain`
+    // — the shield copy is generic. It states the *cost* (push-ups owed), never
+    // the identity of the blocked app. The bypass event log records only that a
+    // bypass happened, not which app.
 
     // MARK: - App
 
@@ -60,80 +77,88 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
     private func buildShield() -> ShieldConfiguration {
         let weeklyAttempts = defaults.integer(forKey: kWeeklyUnlocks)
-        let userGoal = defaults.string(forKey: kUserGoal) ?? ""
-        let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)
+        let reps = defaults.integer(forKey: kNextReps) // published by the main app; 0 if unknown
+        let hardBlocked = weeklyAttempts >= 9
 
         return ShieldConfiguration(
-            backgroundBlurStyle: .systemUltraThinMaterialDark,
-            backgroundColor: UIColor(red: 0.09, green: 0.09, blue: 0.09, alpha: 0.97),
-            icon: makeBrandIcon(),
-            title: shieldTitle(weeklyAttempts: weeklyAttempts),
-            subtitle: shieldSubtitle(userGoal: userGoal, weeklyAttempts: weeklyAttempts),
-            primaryButtonLabel: shieldPrimaryLabel(weeklyAttempts: weeklyAttempts),
-            primaryButtonBackgroundColor: coral,
-            secondaryButtonLabel: nil
+            backgroundBlurStyle: .systemThinMaterialDark,
+            backgroundColor: surface,
+            icon: brandIcon(),
+            title: shieldTitle(hardBlocked: hardBlocked),
+            subtitle: shieldSubtitle(reps: reps, hardBlocked: hardBlocked),
+            primaryButtonLabel: shieldPrimaryLabel(reps: reps, hardBlocked: hardBlocked),
+            primaryButtonBackgroundColor: hardBlocked ? UIColor(white: 0.22, alpha: 1.0) : coral,
+            secondaryButtonLabel: shieldSecondaryLabel(hardBlocked: hardBlocked)
         )
     }
 
     // MARK: - Brand Icon
+    // Loads the Centsaura shield mark from THIS extension's asset catalog
+    // (CentsauraShield/Media.xcassets). The extension has its own bundle — an
+    // image that lives only in the main app target resolves to nil here and the
+    // system silently falls back to a letter monogram. If the named lookup ever
+    // fails we draw a coral disc so we never regress to the bare "C".
+    private func brandIcon() -> UIImage? {
+        if let asset = UIImage(named: "CentsauraShieldIcon") {
+            return asset
+        }
+        return drawnFallbackIcon()
+    }
 
-    private func makeBrandIcon() -> UIImage {
-        let size = CGSize(width: 60, height: 60)
-        let coral = UIColor(red: 0.91, green: 0.376, blue: 0.29, alpha: 1.0)
+    private func drawnFallbackIcon() -> UIImage {
+        let size = CGSize(width: 72, height: 72)
         let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.image { _ in
-            // Coral circle background
             coral.setFill()
             UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
-
-            // White "C" centered
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 34, weight: .black),
+                .font: UIFont.systemFont(ofSize: 40, weight: .black),
                 .foregroundColor: UIColor.white
             ]
             let str = NSAttributedString(string: "C", attributes: attrs)
             let textSize = str.size()
-            str.draw(at: CGPoint(
-                x: (size.width - textSize.width) / 2 - 1,
-                y: (size.height - textSize.height) / 2
-            ))
+            str.draw(at: CGPoint(x: (size.width - textSize.width) / 2 - 1,
+                                 y: (size.height - textSize.height) / 2))
         }
     }
 
     // MARK: - Dynamic Copy
+    // Tone (HIG): clear over clever, second-person, non-judgmental. Title sets
+    // the stop; subtitle states the concrete cost; the primary label is a verb.
+    // Strings are kept short so they don't truncate at large Dynamic Type sizes.
 
-    private func shieldTitle(weeklyAttempts: Int) -> ShieldConfiguration.Label {
-        let text: String
-        switch weeklyAttempts {
-        case 0:     text = "Attempt logged."
-        case 1:     text = "Another attempt logged."
-        case 2:     text = "This keeps getting logged."
-        case 3...5: text = "Still logged."
-        case 6...8: text = "Final warning."
-        default:    text = "Blocked for today."
-        }
-        return ShieldConfiguration.Label(text: text, color: UIColor.white)
+    private func shieldTitle(hardBlocked: Bool) -> ShieldConfiguration.Label {
+        let text = hardBlocked ? "Locked for today." : "Hold up."
+        return ShieldConfiguration.Label(text: text, color: textPrimary)
     }
 
-    private func shieldSubtitle(userGoal: String, weeklyAttempts: Int) -> ShieldConfiguration.Label {
-        let dimWhite = UIColor(white: 0.65, alpha: 1.0)
+    private func shieldSubtitle(reps: Int, hardBlocked: Bool) -> ShieldConfiguration.Label {
         let text: String
-
-        if weeklyAttempts >= 9 {
-            text = "You've hit your limit. Blocked for the rest of today."
-        } else if weeklyAttempts >= 6 {
-            text = "One more attempt triggers a full-day block. Complete your challenge now."
-        } else if !userGoal.isEmpty {
-            text = "You committed: \"\(userGoal)\"\n\nTap below — complete your challenge in 3 hours or your streak resets."
+        if hardBlocked {
+            text = "You've hit this week's limit. The block lifts at midnight — give yourself the night off."
+        } else if reps > 0 {
+            text = "Opening this costs \(reps) push-ups. You set this limit. Still want in?"
         } else {
-            text = "Tap below. You have 3 hours to complete your challenge in Centsaura or your streak resets."
+            text = "Opening this costs a quick push-up set. You set this limit. Still want in?"
         }
-
-        return ShieldConfiguration.Label(text: text, color: dimWhite)
+        return ShieldConfiguration.Label(text: text, color: textSecondary)
     }
 
-    private func shieldPrimaryLabel(weeklyAttempts: Int) -> ShieldConfiguration.Label {
-        let text = weeklyAttempts >= 9 ? "Blocked" : "Start My Challenge Now"
-        return ShieldConfiguration.Label(text: text, color: UIColor.white)
+    private func shieldPrimaryLabel(reps: Int, hardBlocked: Bool) -> ShieldConfiguration.Label {
+        let text: String
+        if hardBlocked {
+            text = "Got it"
+        } else if reps > 0 {
+            text = "Earn it — \(reps) push-ups"
+        } else {
+            text = "Earn it — start push-ups"
+        }
+        return ShieldConfiguration.Label(text: text, color: .white)
+    }
+
+    private func shieldSecondaryLabel(hardBlocked: Bool) -> ShieldConfiguration.Label? {
+        // On a hard block there is nothing to defer — only the dismiss button.
+        guard !hardBlocked else { return nil }
+        return ShieldConfiguration.Label(text: "Not now", color: textSecondary)
     }
 }

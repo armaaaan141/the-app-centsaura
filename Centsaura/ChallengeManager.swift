@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Combine
 import Security
+import UserNotifications
 
 class ChallengeManager: ObservableObject {
 
@@ -144,6 +145,7 @@ class ChallengeManager: ObservableObject {
         checkWeeklyReset()
         checkDayRollover()
         pickRandomChallenge()
+        publishShieldHandoffState()
         seedDevMessages()
         // Defer JSON array decodes to after first render — keeps launch synchronous path fast
         DispatchQueue.main.async { [weak self] in
@@ -192,6 +194,7 @@ class ChallengeManager: ObservableObject {
         ))
         clearPunishmentDeadline()
         clearPunishmentNotifications()
+        clearPendingChallenge()
         defaults.set(false, forKey: "punishment_pending")
         defaults.synchronize()
         addNotification(AppNotification(
@@ -502,6 +505,7 @@ class ChallengeManager: ObservableObject {
             challengeType: currentChallengeType.rawValue
         ))
         pickRandomChallenge()
+        clearPendingChallenge()
         defaults.set(false, forKey: "punishment_pending")
         defaults.synchronize()
         saveToDefaults()
@@ -725,6 +729,36 @@ class ChallengeManager: ObservableObject {
         if let data = try? JSONEncoder().encode(bypassAuditEntries) {
             defaults.set(data, forKey: kBypassAuditEntries)
         }
+        publishShieldHandoffState()
+    }
+
+    /// Mirrors the values the shield extensions need into the shared App Group.
+    /// The extensions run in their own process and can't call into ChallengeManager,
+    /// so the shield reads `next_required_reps` to state the exact cost on screen
+    /// and the action extension echoes it into the pending-challenge payload.
+    func publishShieldHandoffState() {
+        defaults.set(repsRequired, forKey: "next_required_reps")
+    }
+
+    /// Clears the pending-challenge handoff written by the shield action extension.
+    /// Called when the challenge is completed or its 3-hour deadline lapses.
+    private func clearPendingChallenge() {
+        defaults.removeObject(forKey: "pending_challenge")
+        defaults.removeObject(forKey: "pending_challenge_intent")
+        defaults.removeObject(forKey: "pending_challenge_reps")
+        defaults.removeObject(forKey: "pending_challenge_app_token")
+        cancelShieldScheduledNotifications()
+    }
+
+    /// Cancels the still-pending local notifications the shield action extension
+    /// scheduled for this cycle. Without this, completing the challenge early
+    /// leaves the +3h "Challenge expired" banner (and the +30m "Still locked"
+    /// reminder) armed — they would fire later with copy that contradicts the
+    /// completed challenge.
+    private func cancelShieldScheduledNotifications() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: ["challenge-resume", "challenge-reminder", "challenge-expired"]
+        )
     }
 
     // Fast path — primitives only, no JSON decode. Called synchronously in init().

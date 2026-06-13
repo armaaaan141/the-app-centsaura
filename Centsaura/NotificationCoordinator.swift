@@ -21,6 +21,31 @@ private final class NotificationCoordinator: NSObject, UNUserNotificationCenterD
 
 private let notificationCoordinator = NotificationCoordinator()
 
+// Posted on the main thread when the shield action extension fires its Darwin
+// notification. The app re-runs its punishment check so, if it happens to be
+// alive, the push-up sequence appears without waiting for the next cold launch.
+extension Notification.Name {
+    static let centsauraChallengeRequested = Notification.Name("CentsauraChallengeRequested")
+}
+
+/// Bridges the cross-process Darwin notification posted by the shield action
+/// extension into an in-app NotificationCenter post. The reliable path is still
+/// the scenePhase `.active` check on next launch; this only helps when the app
+/// is already running in the background.
+private func registerShieldDarwinObserver() {
+    let name = "serenity.centsaura.challengeRequested" as CFString
+    CFNotificationCenterAddObserver(
+        CFNotificationCenterGetDarwinNotifyCenter(),
+        nil,
+        { _, _, _, _, _ in
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .centsauraChallengeRequested, object: nil)
+            }
+        },
+        name, nil, .deliverImmediately
+    )
+}
+
 @main
 struct CentsauraApp: App {
     @StateObject private var challenge = ChallengeManager.shared
@@ -57,6 +82,9 @@ struct CentsauraApp: App {
             options: []
         )
         UNUserNotificationCenter.current().setNotificationCategories([category])
+
+        // Listen for the shield action extension's cross-process nudge.
+        registerShieldDarwinObserver()
     }
 
     var body: some Scene {
@@ -96,6 +124,11 @@ struct CentsauraApp: App {
                         if url.scheme == "centsaura", url.host == "punishment" {
                             showPunishment = true
                         }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: .centsauraChallengeRequested)) { _ in
+                        // Darwin nudge arrived while the app is alive — surface
+                        // the challenge immediately instead of waiting for foreground.
+                        if scenePhase == .active { checkPunishmentPending() }
                     }
                     .onChange(of: scenePhase) { _, phase in
                         // Re-check every time the app comes back to foreground —
