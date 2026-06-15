@@ -50,10 +50,12 @@ private func dailyMessage(for day: Int) -> DailyMessage {
 
 struct DashboardView: View {
     @EnvironmentObject var challenge: ChallengeManager
+    @EnvironmentObject var report: WeeklyReportManager
     @State private var spherePulse    = false
     @State private var showUnlockView = false
     @State private var messageVisible = false
     @State private var showInbox      = false
+    @State private var showReport     = false
 
     private var todaysMessage: DailyMessage { dailyMessage(for: challenge.currentDay) }
 
@@ -249,6 +251,14 @@ struct DashboardView: View {
                     }
                     .padding(.horizontal, 20)
 
+                    // MARK: Weekly Report
+                    if let latest = report.latest {
+                        WeeklyReportFeedCard(snapshot: latest, unseen: report.hasUnseenReport) {
+                            showReport = true
+                        }
+                        .padding(.horizontal, 20)
+                    }
+
                     // MARK: Aura Level Card
                     HStack(spacing: 16) {
                         ZStack {
@@ -316,6 +326,9 @@ struct DashboardView: View {
                     .padding(.horizontal, 20)
                     .sheet(isPresented: $showUnlockView) {
                         UnlockView().environmentObject(challenge)
+                    }
+                    .sheet(isPresented: $showReport) {
+                        WeeklyReportSheet().environmentObject(report)
                     }
 
                     Spacer(minLength: 120)

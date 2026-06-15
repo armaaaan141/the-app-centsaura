@@ -22,6 +22,7 @@ struct ReflectionGateView: View {
     var onDoPushups: () -> Void
 
     @State private var reflection: String = ""
+    @State private var selectedReason: ImpulseReason? = nil
     @FocusState private var fieldFocused: Bool
 
     private let store = CostReceiptStore()
@@ -64,6 +65,7 @@ struct ReflectionGateView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     header
                     receiptCard
+                    reasonPicker
                     reflectionField
                     choices
                 }
@@ -100,6 +102,49 @@ struct ReflectionGateView: View {
                     .stroke(Color.centsauraCoral.opacity(0.4), lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    // Impulse-reason dropdown. Capture happens here (not on the shield — App
+    // Review 2.5.1 forbids custom input on the shield). Feeds the weekly report's
+    // "top impulse reason." Optional, so the encouraged path stays friction-free.
+    private var reasonPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("What's pulling you here?")
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+
+            Menu {
+                ForEach(ImpulseReason.allCases, id: \.self) { reason in
+                    Button {
+                        selectedReason = reason
+                    } label: {
+                        if selectedReason == reason {
+                            Label(reason.rawValue, systemImage: "checkmark")
+                        } else {
+                            Text(reason.rawValue)
+                        }
+                    }
+                }
+            } label: {
+                HStack {
+                    Text(selectedReason?.rawValue ?? "Pick a reason")
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundColor(selectedReason == nil ? .centsauraTextSecondary : .centsauraTextPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.centsauraTextSecondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 13)
+                .background(Color.centsauraCardBg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(Color.centsauraDivider, lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
     }
 
     private var reflectionField: some View {
@@ -202,7 +247,8 @@ struct ReflectionGateView: View {
             shieldShownCount: counts.today,
             reflectionText: reflectionText,
             outcome: outcome.rawValue,
-            unlockDurationGranted: unlockSeconds
+            unlockDurationGranted: unlockSeconds,
+            reason: selectedReason?.rawValue
         ))
 
         // Clear the gate handoff so it doesn't re-present.

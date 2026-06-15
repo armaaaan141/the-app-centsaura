@@ -51,6 +51,7 @@ struct CentsauraApp: App {
     @StateObject private var challenge = ChallengeManager.shared
     @StateObject private var blocking = BlockingManager.shared
     @StateObject private var auth = AuthManager.shared
+    @StateObject private var report = WeeklyReportManager.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashDone = false
     @State private var showPunishment = false
@@ -95,6 +96,7 @@ struct CentsauraApp: App {
                     .environmentObject(challenge)
                     .environmentObject(blocking)
                     .environmentObject(auth)
+                    .environmentObject(report)
                     .preferredColorScheme(.dark)
                     .sheet(isPresented: $showPunishment) {
                         UnlockView()
@@ -129,6 +131,9 @@ struct CentsauraApp: App {
                         // Drain extension-written bypass + cost events and push to Supabase
                         ShieldEventSync.shared.reconcileAndSync()
 
+                        // Build any missing weekly report snapshots (on-device).
+                        report.generateIfNeeded()
+
                         // Check if user came from a shield tap
                         checkReflectionPending()
                         checkPunishmentPending()
@@ -157,6 +162,7 @@ struct CentsauraApp: App {
                         // onAppear doesn't re-fire when switching back from a blocked app
                         if phase == .active {
                             ShieldEventSync.shared.reconcileAndSync()
+                            report.generateIfNeeded()
                             checkReflectionPending()
                             checkPunishmentPending()
                             checkEmergencyPauseExpiry()

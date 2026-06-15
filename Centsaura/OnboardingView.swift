@@ -389,7 +389,7 @@ struct OnboardingView: View {
                 Text("Name your blocks")
                     .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
-                Text("Give each app a nickname and an optional weekly budget. The shield uses these to show what opening it costs.")
+                Text("Give each app a nickname and an optional monthly budget. The shield uses these to show what opening it costs.")
                     .font(.system(size: 14, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .multilineTextAlignment(.center)
@@ -433,7 +433,7 @@ struct OnboardingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             HStack(spacing: 8) {
                 Text("$").foregroundColor(.centsauraTextSecondary)
-                TextField("Weekly budget (optional)", text: budgetBinding(key))
+                TextField("Monthly budget (optional)", text: budgetBinding(key))
                     .keyboardType(.decimalPad)
                     .font(.system(size: 15, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)

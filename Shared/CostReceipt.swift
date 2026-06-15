@@ -23,19 +23,36 @@ enum CostReceiptKeys {
     static let appMeta        = "cr_app_meta"         // [tokenKey: AppMeta]
     static let counts         = "cr_counts"           // [tokenKey: [yyyy-MM-dd: Int]]
     static let lastShown      = "cr_last_shown"       // [tokenKey: epochSeconds]
-    static let pendingEvents  = "cr_pending_events"   // [CostEvent]
+    static let pendingEvents  = "cr_pending_events"   // [CostEvent] — sync queue, drained to Supabase
+    static let eventHistory   = "cr_event_history"    // [CostEvent] — durable on-device log, NEVER cleared by sync
     static let activeToken    = "cr_active_token"     // Data (serialized ApplicationToken)
     static let reflectionPending = "cr_reflection_pending" // Bool
     static let unlockUntil    = "cr_unlock_until"     // Date
     static let unlockToken    = "cr_unlock_token"     // Data (serialized ApplicationToken)
 }
 
+/// Impulse reasons offered by the in-app reflection gate dropdown. Stored on
+/// the CostEvent (on-device only) and surfaced as "top impulse reason" in the
+/// weekly report. Order is the display order.
+enum ImpulseReason: String, Codable, CaseIterable {
+    case bored        = "Bored"
+    case stressed     = "Stressed / anxious"
+    case saleFOMO     = "Sale / FOMO"
+    case sawAnAd      = "Saw an ad"
+    case treatingSelf = "Treating myself"
+    case habit        = "Just habit"
+    case other        = "Other"
+}
+
 // MARK: - Models
 
 struct AppMeta: Codable, Equatable {
     var nickname: String
-    var weeklyBudget: Double?     // dollars; nil == unset
-    var spentThisWeek: Double?    // dollars; nil == not logged (NEVER inferred)
+    // Stored under the legacy `weeklyBudget` JSON key (kept so already-saved
+    // onboarding data still decodes) but treated as a MONTHLY cap everywhere it
+    // is displayed. Dollars; nil == unset.
+    var weeklyBudget: Double?
+    var spentThisWeek: Double?    // legacy/unused; never inferred
 }
 
 enum CostOutcome: String, Codable {
@@ -52,6 +69,30 @@ struct CostEvent: Codable {
     let reflectionText: String?
     let outcome: String           // CostOutcome.rawValue
     let unlockDurationGranted: Int // seconds
+    var reason: String?           // ImpulseReason.rawValue — local only, powers the weekly report (never synced)
+
+    // Explicit init so `reason` is optional at every existing call site and
+    // absent in old stored events decodes to nil (synthesized Decodable maps a
+    // missing key for an Optional to nil).
+    init(
+        id: String,
+        occurredAt: Date,
+        tokenKey: String,
+        shieldShownCount: Int,
+        reflectionText: String?,
+        outcome: String,
+        unlockDurationGranted: Int,
+        reason: String? = nil
+    ) {
+        self.id = id
+        self.occurredAt = occurredAt
+        self.tokenKey = tokenKey
+        self.shieldShownCount = shieldShownCount
+        self.reflectionText = reflectionText
+        self.outcome = outcome
+        self.unlockDurationGranted = unlockDurationGranted
+        self.reason = reason
+    }
 }
 
 // MARK: - Store
@@ -190,6 +231,9 @@ struct CostReceiptStore {
 
     // ── Event log (append-only) ──────────────────────────────────
     /// Append a cost event. Never skip this — it is the V4 training flywheel.
+    /// Writes to TWO logs: the `pendingEvents` sync queue (drained to Supabase
+    /// then cleared) AND the durable on-device `eventHistory` (never cleared by
+    /// sync — it powers budget-remaining and the on-device weekly report).
     func appendEvent(_ event: CostEvent) {
         var queue = pendingEvents()
         queue.append(event)
@@ -197,6 +241,7 @@ struct CostReceiptStore {
         if let data = try? JSONEncoder().encode(queue) {
             defaults.set(data, forKey: CostReceiptKeys.pendingEvents)
         }
+        appendToHistory(event)
     }
 
     func pendingEvents() -> [CostEvent] {
@@ -212,38 +257,97 @@ struct CostReceiptStore {
         }
     }
 
+    // ── Durable on-device history (powers budget-remaining + weekly report) ──
+    private func appendToHistory(_ event: CostEvent) {
+        var hist = allEvents()
+        hist.append(event)
+        // Keep ~26 weeks so the rolling 12-week report window always has source
+        // data, with a hard cap as a safety valve.
+        let cutoff = Date().addingTimeInterval(-26 * 7 * 24 * 3600)
+        hist = hist.filter { $0.occurredAt >= cutoff }
+        if hist.count > 2000 { hist.removeFirst(hist.count - 2000) }
+        if let data = try? JSONEncoder().encode(hist) {
+            defaults.set(data, forKey: CostReceiptKeys.eventHistory)
+        }
+    }
+
+    /// Every resolved bypass attempt ever recorded (within the retention window),
+    /// across all blocked apps. On-device only.
+    func allEvents() -> [CostEvent] {
+        guard let data = defaults.data(forKey: CostReceiptKeys.eventHistory),
+              let events = try? JSONDecoder().decode([CostEvent].self, from: data)
+        else { return [] }
+        return events
+    }
+
+    func events(from start: Date, to end: Date) -> [CostEvent] {
+        allEvents().filter { $0.occurredAt >= start && $0.occurredAt < end }
+    }
+
+    // ── Per-app budget (treated as a MONTHLY cap) ────────────────
+    // NOTE: the stored value lives under AppMeta.weeklyBudget for back-compat
+    // with already-saved onboarding data, but its semantics are monthly
+    // everywhere it is displayed (shield receipt + weekly report).
+
+    func monthlyBudget(forKey key: String) -> Double? {
+        guard let b = appMeta(forKey: key)?.weeklyBudget, b > 0 else { return nil }
+        return b
+    }
+
+    /// Granted unlocks (outcome == proceeded) for this token in the current
+    /// calendar month. We can't observe real purchase amounts, so each
+    /// indulgence is valued at one full budget — opening it spends the allowance.
+    func unlocksThisMonth(forKey key: String, now: Date = Date()) -> Int {
+        let cal = Calendar.current
+        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: now)) else { return 0 }
+        return allEvents().filter {
+            $0.tokenKey == key
+            && $0.outcome == CostOutcome.proceeded.rawValue
+            && $0.occurredAt >= monthStart
+        }.count
+    }
+
+    /// (budget, remaining) for this calendar month, or nil if no budget is set
+    /// for the app — callers fall back to the standard receipt in that case.
+    func budgetRemainingThisMonth(forKey key: String, now: Date = Date()) -> (budget: Double, remaining: Double)? {
+        guard let budget = monthlyBudget(forKey: key) else { return nil }
+        let spent = Double(unlocksThisMonth(forKey: key, now: now)) * budget
+        return (budget, max(0, budget - spent))
+    }
+
     // MARK: - Receipt text
 
     /// Builds the full Cost Receipt for a token. Used verbatim by the shield
     /// subtitle and the in-app reflection gate so they always agree.
-    func receiptText(forKey key: String, todayCount: Int, weekCount: Int) -> String {
+    ///
+    /// Budget-aware (Task 2): when the user set a budget for this app, the
+    /// receipt names the app, states the monthly budget, and shows how much is
+    /// left this month (work-hours added when an hourly wage is known). With no
+    /// budget for the app it falls back gracefully to the standard count receipt.
+    func receiptText(forKey key: String, todayCount: Int, weekCount: Int, now: Date = Date()) -> String {
         let meta = appMeta(forKey: key)
         let nickname = (meta?.nickname).flatMap { $0.isEmpty ? nil : $0 } ?? "this app"
-        let budget = meta?.weeklyBudget
-        let spent = meta?.spentThisWeek
         let wage = hourlyWage
+        let wageSet = wage > 0
         let attempt = max(todayCount, 1)
 
-        // Guard: never compute laborHours unless wage is real.
-        let wageSet = wage > 0
-
-        // TIER 1 — wage set AND over a logged budget.
-        if wageSet, let budget, let spent, spent > budget {
-            let over = spent - budget
-            return "You're \(money(over)) over your \(nickname) cap — \(Self.formatHours(over / wage)) of extra work. Attempt #\(attempt) today."
+        // BUDGET-AWARE — app name + monthly budget + remaining this month.
+        if let (budget, remaining) = budgetRemainingThisMonth(forKey: key, now: now) {
+            if remaining >= budget {
+                // Nothing indulged yet this month — the full allowance is intact.
+                let hours = wageSet ? " — \(Self.formatHours(budget / wage)) of work" : ""
+                return "\(nickname): \(money(budget)) left this month\(hours). Opening it is how that goes. Attempt #\(attempt) today."
+            } else if remaining > 0 {
+                return "\(nickname): \(money(remaining)) of \(money(budget)) left this month. Attempt #\(attempt) today. Still worth it?"
+            } else {
+                return "\(nickname): \(money(0)) left this month — your \(money(budget)) cap is gone. Attempt #\(attempt) today."
+            }
         }
 
-        // TIER 2 — wage set AND budget set (default anchor; uses budget so never $0).
-        if wageSet, let budget, budget > 0 {
-            return "You set a \(money(budget))/week cap on \(nickname). That's \(Self.formatHours(budget / wage)) of your work. Attempt #\(attempt) today."
+        // FALLBACK — no budget set for this app (count only; never invent money).
+        if wageSet {
+            return "Attempt #\(attempt) today on \(nickname). Every open chips away at the work behind your money. Still worth it?"
         }
-
-        // TIER 3 — no usable wage, but budget set (keep money, drop hours).
-        if let budget, budget > 0 {
-            return "You capped \(nickname) at \(money(budget))/week. Attempt #\(attempt) today. Still worth it?"
-        }
-
-        // TIER 4 — nothing set (count only; never show money or hours).
         return "Attempt #\(attempt) today. You've opened \(nickname) \(max(weekCount, attempt)) times this week. Still worth it?"
     }
 
