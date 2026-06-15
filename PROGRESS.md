@@ -30,8 +30,18 @@ session, and at least once every 5 queries. Build (filtered) between every query
 ## Current status
 
 Queries 1-3 complete and building green (xcodebuild iOS Simulator). B3 from Query 8 also
-done. Shield appex 652K, no Assets.car (jetsam invariant holds). Next up: QUERY 4 (auth
-into onboarding).
+done. Shield appex 652K, no Assets.car (jetsam invariant holds).
+
+Q2 remainder closed: supabase-setup.md now flags cost_events as DEPRECATED / droppable
+server-side (DROP statement documented, not executed).
+
+Q3 retirement sequencing: BypassEmotion + BypassNeed already deleted. CopingChoice and
+BypassAuditEntry are ONLY used by the reward-audit + coping gates inside UnlockView, which
+Query 5 deletes. Retiring them now would mean doing Query 5's surgery twice, so they are
+folded into Query 5 (retire with decode-safe migration when their call sites are removed).
+
+IN PROGRESS: QUERY 4 (auth into onboarding). Page-order design pending founder confirm
+before the restructure (high-risk auth/routing change).
 
 Boundary fixes shipped in this pass (privacy):
 - CostEvents no longer sync to Supabase at all (carried token_key + reflection_text).

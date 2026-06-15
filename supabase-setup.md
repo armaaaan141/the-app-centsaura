@@ -103,9 +103,20 @@ CREATE POLICY "update_own_bypass_events"
 CREATE INDEX bypass_events_user_occurred
   ON public.bypass_events (user_id, occurred_at DESC);
 
--- ── cost_events table (Cost Receipt + Reflection Gate / V4 flywheel) ──────────
--- One row per reflection/bypass decision. The app queues events locally and
--- upserts on client_event_id so a row is never lost or duplicated.
+-- ── cost_events table  [DEPRECATED, droppable server-side] ───────────────────
+-- DEPRECATION (V1 coherence pass): the client NO LONGER syncs cost events to
+-- this table. CostEvents now live entirely on-device (cr_event_history + the
+-- month-unlock tally) and power the in-app Insight report only. They carried
+-- token_key (a per-app Screen Time identifier) and reflection_text (the user's
+-- own words), neither of which may leave the device, so the sync was removed.
+--
+-- This table is now safe to DROP server-side. It is intentionally left here and
+-- NOT auto-dropped, so existing deployments decide when to remove it. When you
+-- are ready, run (manually, not part of setup):
+--
+--     DROP TABLE IF EXISTS public.cost_events;
+--
+-- The block below remains only for reference / older deployments.
 CREATE TABLE public.cost_events (
   id                       UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   client_event_id          UUID        NOT NULL UNIQUE,
