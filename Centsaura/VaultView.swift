@@ -517,7 +517,7 @@ struct VaultDecisionView: View {
                             .font(.system(size: 15, weight: .semibold, design: .rounded))
                             .foregroundColor(.centsauraTextPrimary)
 
-                        HStack(spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             ForEach(EmotionTag.allCases, id: \.self) { emotion in
                                 Button { selectedEmotion = emotion } label: {
                                     VStack(spacing: 6) {

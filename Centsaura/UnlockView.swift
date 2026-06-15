@@ -45,9 +45,8 @@ struct UnlockView: View {
     @State private var journalResponse: String = ""
     @State private var selectedCopingChoice: CopingChoice? = nil
 
-    // Reward audit
-    @State private var selectedBypassEmotion: BypassEmotion? = nil
-    @State private var selectedBypassNeed: BypassNeed? = nil
+    // Reward audit (urge-state emotion, unified on EmotionTag)
+    @State private var selectedBypassEmotion: EmotionTag? = nil
 
     // Savings reveal
     @State private var savingsRevealTimer: Timer? = nil
@@ -77,7 +76,6 @@ struct UnlockView: View {
         case journalPrompt
         case emotionalSupport
         case rewardAuditEmotion
-        case rewardAuditNeed
         case instructions
         case countdown
         case exercising
@@ -106,7 +104,6 @@ struct UnlockView: View {
                 case .journalPrompt:       journalPromptView
                 case .emotionalSupport:    emotionalSupportView
                 case .rewardAuditEmotion:  rewardAuditEmotionView
-                case .rewardAuditNeed:     rewardAuditNeedView
                 case .instructions:        instructionsView
                 case .countdown:           countdownView
                 case .exercising:          exercisingView
@@ -333,15 +330,16 @@ struct UnlockView: View {
             .padding(.horizontal, 24)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(BypassEmotion.allCases, id: \.self) { emotion in
+                ForEach(EmotionTag.allCases, id: \.self) { emotion in
                     Button {
                         withAnimation(.spring(response: 0.25)) { selectedBypassEmotion = emotion }
+                        challenge.recordBypassAudit(emotion: emotion)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            withAnimation { phase = .rewardAuditNeed }
+                            withAnimation { phase = .instructions }
                         }
                     } label: {
                         VStack(spacing: 6) {
-                            Text(emotion.icon)
+                            Text(emotion.emoji)
                                 .font(.system(size: 30))
                             Text(emotion.label)
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -356,65 +354,6 @@ struct UnlockView: View {
                                 .stroke(selectedBypassEmotion == emotion ? Color.centsauraCoral.opacity(0.5) : Color.centsauraDivider, lineWidth: 1.5)
                         )
                         .scaleEffect(selectedBypassEmotion == emotion ? 1.04 : 1.0)
-                    }
-                }
-            }
-            .padding(.horizontal, 24)
-
-            Spacer()
-        }
-    }
-
-    // MARK: - Reward Audit: Need Screen
-    var rewardAuditNeedView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-
-            VStack(spacing: 10) {
-                if let emotion = selectedBypassEmotion {
-                    Text("When you feel \(emotion.label.lowercased()),")
-                        .font(.system(size: 18, weight: .semibold, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                }
-                Text("what do you actually need?")
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-
-            VStack(spacing: 10) {
-                ForEach(BypassNeed.allCases, id: \.self) { need in
-                    Button {
-                        selectedBypassNeed = need
-                        if let emotion = selectedBypassEmotion {
-                            challenge.recordBypassAudit(emotion: emotion, need: need)
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                            withAnimation { phase = .instructions }
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: need.icon)
-                                .font(.system(size: 20))
-                                .foregroundColor(.centsauraCoral)
-                                .frame(width: 28)
-                            Text(need.label)
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                .foregroundColor(.centsauraTextPrimary)
-                            Spacer()
-                            if selectedBypassNeed == need {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.centsauraCoral)
-                            }
-                        }
-                        .padding(16)
-                        .background(selectedBypassNeed == need ? Color.centsauraCoral.opacity(0.10) : Color.centsauraCardBg)
-                        .cornerRadius(16)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(selectedBypassNeed == need ? Color.centsauraCoral.opacity(0.45) : Color.centsauraDivider, lineWidth: 1.5)
-                        )
                     }
                 }
             }
@@ -1167,12 +1106,6 @@ struct UnlockView: View {
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ))
                         .goldGlow()
-
-                    if challenge.hourlyWage > 0 {
-                        Text(String(format: "%.1f hours of work you kept.", amount / challenge.hourlyWage))
-                            .font(.system(size: 14, design: .rounded))
-                            .foregroundColor(.centsauraTextSecondary)
-                    }
                 }
                 .padding(.bottom, 16)
             } else {
@@ -1307,19 +1240,19 @@ struct UnlockView: View {
                     .foregroundColor(.centsauraTextSecondary)
             }
 
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(EmotionTag.allCases, id: \.self) { emotion in
                     Button {
                         withAnimation(.spring(response: 0.3)) { selectedEmotion = emotion }
                     } label: {
                         VStack(spacing: 8) {
-                            Text(emotion.emoji).font(.system(size: 32))
+                            Text(emotion.emoji).font(.system(size: 30))
                             Text(emotion.label)
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .foregroundColor(selectedEmotion == emotion ? .centsauraCoral : .centsauraTextSecondary)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
+                        .padding(.vertical, 14)
                         .background(selectedEmotion == emotion ? Color.centsauraCoral.opacity(0.1) : Color.centsauraCardBg)
                         .cornerRadius(14)
                         .overlay(

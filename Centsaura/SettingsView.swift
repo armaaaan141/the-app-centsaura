@@ -254,40 +254,6 @@ struct SettingsView: View {
                                 }
                         }
                         .centsauraCard()
-
-                        // Hourly wage for impulse cost translator
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Hourly Wage")
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                    .foregroundColor(.centsauraTextPrimary)
-                                Text("Used to show impulse purchases as hours of work")
-                                    .font(.system(size: 12, design: .rounded))
-                                    .foregroundColor(.centsauraTextSecondary)
-                            }
-                            Spacer()
-                            HStack(spacing: 12) {
-                                Button {
-                                    if challenge.hourlyWage > 5 { challenge.hourlyWage -= 1; challenge.saveSettings() }
-                                } label: {
-                                    Image(systemName: "minus.circle.fill")
-                                        .font(.system(size: 28))
-                                        .foregroundColor(.centsauraCoral)
-                                }
-                                Text("$\(Int(challenge.hourlyWage))")
-                                    .font(.system(size: 18, weight: .black, design: .rounded))
-                                    .foregroundColor(.centsauraTextPrimary)
-                                    .frame(width: 44)
-                                Button {
-                                    if challenge.hourlyWage < 200 { challenge.hourlyWage += 1; challenge.saveSettings() }
-                                } label: {
-                                    Image(systemName: "plus.circle.fill")
-                                        .font(.system(size: 28))
-                                        .foregroundColor(.centsauraCoral)
-                                }
-                            }
-                        }
-                        .centsauraCard()
                     }
                     .padding(.horizontal, 20)
 

@@ -291,7 +291,7 @@ struct JournalEntryRow: View {
                     Circle()
                         .fill(Color.centsauraCardElevated)
                         .frame(width: 44, height: 44)
-                    Text(entry.mood)
+                    Text(entry.mood.emoji)
                         .font(.system(size: 24))
                 }
 
@@ -334,11 +334,9 @@ struct NewJournalEntrySheet: View {
     @EnvironmentObject var challenge: ChallengeManager
     @Environment(\.dismiss) var dismiss
 
-    @State private var selectedMood = "😐"
+    @State private var selectedMood: EmotionTag = .neutral
     @State private var temptation = 3
     @State private var note = ""
-
-    let moods = ["😌", "😐", "😤", "😰", "🤑", "💪", "🥳"]
 
     var body: some View {
         ZStack {
@@ -370,27 +368,32 @@ struct NewJournalEntrySheet: View {
                     Text("How are you feeling?")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
-                    HStack(spacing: 8) {
-                        ForEach(moods, id: \.self) { mood in
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        ForEach(EmotionTag.allCases, id: \.self) { mood in
                             Button { selectedMood = mood } label: {
-                                Text(mood)
-                                    .font(.system(size: 26))
-                                    .padding(9)
-                                    .background(
-                                        selectedMood == mood
-                                            ? Color.centsauraCoral.opacity(0.16)
-                                            : Color.centsauraCardBg
-                                    )
-                                    .cornerRadius(12)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(
-                                                selectedMood == mood ? Color.centsauraCoral.opacity(0.45) : Color.centsauraDivider,
-                                                lineWidth: 1.5
-                                            )
-                                    )
-                                    .scaleEffect(selectedMood == mood ? 1.08 : 1.0)
-                                    .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selectedMood)
+                                VStack(spacing: 4) {
+                                    Text(mood.emoji).font(.system(size: 26))
+                                    Text(mood.label)
+                                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                        .foregroundColor(selectedMood == mood ? .centsauraCoral : .centsauraTextSecondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(
+                                    selectedMood == mood
+                                        ? Color.centsauraCoral.opacity(0.16)
+                                        : Color.centsauraCardBg
+                                )
+                                .cornerRadius(12)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .stroke(
+                                            selectedMood == mood ? Color.centsauraCoral.opacity(0.45) : Color.centsauraDivider,
+                                            lineWidth: 1.5
+                                        )
+                                )
+                                .scaleEffect(selectedMood == mood ? 1.04 : 1.0)
+                                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selectedMood)
                             }
                         }
                     }

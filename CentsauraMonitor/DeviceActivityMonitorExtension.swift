@@ -26,21 +26,26 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
         if defaults?.object(forKey: kPunishmentDeadline) == nil {
             defaults?.set(Date().addingTimeInterval(3 * 60 * 60), forKey: kPunishmentDeadline)
         }
-        appendShieldEvent(kind: "usage_threshold", source: event.rawValue)
+        // PRIVACY: do NOT pass `event.rawValue` as the source. It is a custom
+        // DeviceActivity event name, not one of the coarse buckets the contract
+        // allows (app/category/web), and a threshold callback cannot reliably
+        // classify which. ShieldEvent.source is optional, so we omit it here.
+        appendShieldEvent(kind: "usage_threshold")
         defaults?.synchronize()
         schedulePunishmentNotification()
     }
 
-    // Same event channel the shield action extension uses — the main app
+    // Same event channel the shield action extension uses. The main app
     // reconciles "pending_shield_events" from the shared container on foreground.
-    private nonisolated func appendShieldEvent(kind: String, source: String) {
+    // `source`, when present, must be a coarse bucket only: "app"/"category"/"web".
+    private nonisolated func appendShieldEvent(kind: String, source: String? = nil) {
         guard let defaults else { return }
-        let event: [String: Any] = [
+        var event: [String: Any] = [
             "id": UUID().uuidString,
             "date": Date(),
-            "kind": kind,
-            "source": source
+            "kind": kind
         ]
+        if let source { event["source"] = source }
         var events = defaults.array(forKey: "pending_shield_events") as? [[String: Any]] ?? []
         events.append(event)
         if events.count > 200 { events.removeFirst(events.count - 200) }

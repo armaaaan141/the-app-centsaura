@@ -9,7 +9,7 @@ import Foundation
 //
 // PRIVACY: the only per-app identifier is an opaque `tokenKey` (a base64 of the
 // serialized Screen Time token). App names/domains are never stored. Receipt
-// copy states the *cost* (the user's own budget / wage), never which app.
+// copy states the *cost* (the user's own monthly budget), never which app.
 //
 // OWNERSHIP (see senior-architect notes):
 //   • The ShieldConfiguration extension is the ONLY writer of the counter
@@ -19,7 +19,6 @@ import Foundation
 
 enum CostReceiptKeys {
     static let suite          = "group.serenity.centsaura"
-    static let hourlyWage     = "cr_hourly_wage"      // Double, 0 == unset
     static let appMeta        = "cr_app_meta"         // [tokenKey: AppMeta]
     static let counts         = "cr_counts"           // [tokenKey: [yyyy-MM-dd: Int]]
     static let lastShown      = "cr_last_shown"       // [tokenKey: epochSeconds]
@@ -118,12 +117,6 @@ struct CostReceiptStore {
 
     static func tokenKey(fromData data: Data) -> String {
         data.base64EncodedString()
-    }
-
-    // ── Global wage ──────────────────────────────────────────────
-    var hourlyWage: Double {
-        get { defaults.double(forKey: CostReceiptKeys.hourlyWage) }
-        nonmutating set { defaults.set(newValue, forKey: CostReceiptKeys.hourlyWage) }
     }
 
     // ── Per-app meta ─────────────────────────────────────────────
@@ -367,53 +360,32 @@ struct CostReceiptStore {
     /// Builds the full Cost Receipt for a token. Used verbatim by the shield
     /// subtitle and the in-app reflection gate so they always agree.
     ///
-    /// Budget-aware (Task 2): when the user set a budget for this app, the
-    /// receipt names the app, states the monthly budget, and shows how much is
-    /// left this month (work-hours added when an hourly wage is known). With no
-    /// budget for the app it falls back gracefully to the standard count receipt.
+    /// Budget-only: when the user set a budget for this app, the receipt names
+    /// the app, states the monthly budget, and shows how much is left this
+    /// month. With no budget for the app it falls back gracefully to the
+    /// standard count receipt. (V1 has no hourly wage / work-hours framing.)
     func receiptText(forKey key: String, todayCount: Int, weekCount: Int, now: Date = Date()) -> String {
         let meta = appMeta(forKey: key)
         let nickname = (meta?.nickname).flatMap { $0.isEmpty ? nil : $0 } ?? "this app"
-        let wage = hourlyWage
-        let wageSet = wage > 0
         let attempt = max(todayCount, 1)
 
-        // BUDGET-AWARE — app name + monthly budget + remaining this month.
+        // BUDGET-AWARE (budget-only): app name + monthly budget + remaining this month.
         if let (budget, remaining) = budgetRemainingThisMonth(forKey: key, now: now) {
             if remaining >= budget {
-                // Nothing indulged yet this month — the full allowance is intact.
-                let hours = wageSet ? " — \(Self.formatHours(budget / wage)) of work" : ""
-                return "\(nickname): \(money(budget)) left this month\(hours). Opening it is how that goes. Attempt #\(attempt) today."
+                // Nothing indulged yet this month, so the full allowance is intact.
+                return "\(nickname): \(money(budget)) left this month. Opening it is how that goes. Attempt #\(attempt) today."
             } else if remaining > 0 {
                 return "\(nickname): \(money(remaining)) of \(money(budget)) left this month. Attempt #\(attempt) today. Still worth it?"
             } else {
-                return "\(nickname): \(money(0)) left this month — your \(money(budget)) cap is gone. Attempt #\(attempt) today."
+                return "\(nickname): \(money(0)) left this month. Your \(money(budget)) cap is gone. Attempt #\(attempt) today."
             }
         }
 
-        // FALLBACK — no budget set for this app (count only; never invent money).
-        if wageSet {
-            return "Attempt #\(attempt) today on \(nickname). Every open chips away at the work behind your money. Still worth it?"
-        }
+        // FALLBACK: no budget set for this app (count only; never invent money).
         return "Attempt #\(attempt) today. You've opened \(nickname) \(max(weekCount, attempt)) times this week. Still worth it?"
     }
 
     // MARK: - Formatting helpers
-
-    /// Human hours, never a raw decimal. Includes its own qualifier
-    /// ("about 6 hours" / "about 23 minutes" / "a few minutes") so callers do
-    /// NOT prepend "about".
-    static func formatHours(_ hours: Double) -> String {
-        guard hours.isFinite, hours > 0 else { return "a few minutes" }
-        if hours >= 1 {
-            let n = Int(hours.rounded())
-            return "about \(n) hour\(n == 1 ? "" : "s")"
-        }
-        let minutes = Int((hours * 60).rounded())
-        if minutes >= 60 { return "about 1 hour" }   // 0.99h rounds to 60 min
-        if minutes < 5 { return "a few minutes" }
-        return "about \(minutes) minutes"
-    }
 
     /// Dollars without trailing ".0"; two decimals only when needed.
     func money(_ amount: Double) -> String {

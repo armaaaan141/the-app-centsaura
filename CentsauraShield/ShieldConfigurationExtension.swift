@@ -14,7 +14,7 @@ import UIKit
 // button (label + color), and the secondary button label. No custom layout, no
 // text input, no private API.
 //
-// PRIVACY: copy is the Cost Receipt — it states the user's own budget/wage cost,
+// PRIVACY: copy is the Cost Receipt. It states the user's own budget cost,
 // never the identity of the blocked app. Per-app data is keyed by an opaque
 // serialized token.
 

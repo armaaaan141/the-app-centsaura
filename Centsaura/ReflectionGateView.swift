@@ -262,7 +262,7 @@ struct ReflectionGateView: View {
             blocking.enforceBlockState()
         }
 
-        ShieldEventSync.shared.drainAndSyncCostEvents()
+        ShieldEventSync.shared.archivePendingCostEvents()
         dismiss()
     }
 }

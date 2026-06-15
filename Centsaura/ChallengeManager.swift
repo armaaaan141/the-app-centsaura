@@ -72,7 +72,6 @@ class ChallengeManager: ObservableObject {
 
     // ── Accessibility & personalisation ──────────────────────
     @Published var accessibilityMode: Bool = false      // breathing-only bypass challenges
-    @Published var hourlyWage: Double = 15.0            // for impulse cost translator
 
     // ── Grace day (1 per challenge, preserves streak on use) ─
     @Published var graceDaysRemaining: Int = 1
@@ -89,8 +88,7 @@ class ChallengeManager: ObservableObject {
 
     // ── Reward audit entries (emotion + need per bypass) ──────
     @Published var bypassAuditEntries: [BypassAuditEntry] = []
-    @Published var lastBypassEmotion: BypassEmotion? = nil
-    @Published var lastBypassNeed: BypassNeed? = nil
+    @Published var lastBypassEmotion: EmotionTag? = nil
 
     // ── Vault items (48-hour locked) ──────────────────────────
     @Published var vaultItems: [VaultItem] = []
@@ -127,7 +125,6 @@ class ChallengeManager: ObservableObject {
     private let kCompletionScreenSeen  = "completion_screen_seen"
     private let kAppNotifications      = "app_notifications"
     private let kAccessibilityMode     = "accessibility_mode"
-    private let kHourlyWage            = "hourly_wage"
     private let kGraceDaysRemaining    = "grace_days_remaining"
     private let kEmergencyPauseUsed    = "emergency_pause_used"
     private let kEmergencyPauseEnd     = "emergency_pause_end"
@@ -283,16 +280,9 @@ class ChallengeManager: ObservableObject {
 
     // ── Computed: Journal Insights ────────────────────────────
 
-    // Maps mood emoji → numeric score 1–5
-    func moodScore(_ emoji: String) -> Int {
-        switch emoji {
-        case "😌", "💪": return 5
-        case "🥳":       return 4
-        case "😐":       return 3
-        case "😤", "🤑": return 2
-        case "😰":       return 1
-        default:         return 3
-        }
+    // Maps a journal mood tag to its numeric score 1 to 5.
+    func moodScore(_ mood: EmotionTag) -> Int {
+        mood.score
     }
 
     // Average temptation level for the current calendar week
@@ -404,15 +394,6 @@ class ChallengeManager: ObservableObject {
     var emergencyPauseTimeRemaining: TimeInterval {
         guard let end = emergencyPauseEnd else { return 0 }
         return max(end.timeIntervalSinceNow, 0)
-    }
-
-    // ── Computed: Impulse Cost Translator ─────────────────────
-
-    var impulseEstimatedCost: String {
-        let avgImpulse = 47.0
-        let hours = avgImpulse / max(hourlyWage, 1.0)
-        if hours < 1 { return "\(Int(hours * 60)) min of work" }
-        return String(format: "%.1f hrs of work", hours)
     }
 
     // ── Computed: Vault ───────────────────────────────────────
@@ -596,7 +577,7 @@ class ChallengeManager: ObservableObject {
         saveToDefaults()
     }
 
-    func addJournalEntry(mood: String, temptationLevel: Int, note: String) {
+    func addJournalEntry(mood: EmotionTag, temptationLevel: Int, note: String) {
         let entry = JournalEntry(date: Date(), mood: mood, temptationLevel: temptationLevel, note: note)
         journalEntries.insert(entry, at: 0)
         saveToDefaults()
@@ -625,7 +606,7 @@ class ChallengeManager: ObservableObject {
         lastBypassDate       = nil
         weeklyBypassAttempts = 0
         bypassTimestamps     = []
-        // Preserve accessibilityMode + hourlyWage — they are user preferences, not challenge state
+        // Preserve accessibilityMode (a user preference, not challenge state)
         PasscodeKeychain.delete()
         saveToDefaults()
         seedDevMessages()
@@ -718,7 +699,6 @@ class ChallengeManager: ObservableObject {
             defaults.set(data, forKey: kAppNotifications)
         }
         defaults.set(accessibilityMode,  forKey: kAccessibilityMode)
-        defaults.set(hourlyWage,          forKey: kHourlyWage)
         defaults.set(graceDaysRemaining,  forKey: kGraceDaysRemaining)
         defaults.set(emergencyPauseUsed,  forKey: kEmergencyPauseUsed)
         defaults.set(emergencyPauseEnd,   forKey: kEmergencyPauseEnd)
@@ -749,21 +729,6 @@ class ChallengeManager: ObservableObject {
     /// and the action extension echoes it into the pending-challenge payload.
     func publishShieldHandoffState() {
         defaults.set(repsRequired, forKey: "next_required_reps")
-        // NOTE: cr_hourly_wage is deliberately NOT mirrored from the default
-        // hourlyWage (15) — that would force the receipt into Tier 2 for users
-        // who never set a wage. It is written only by explicit user input
-        // (onboarding wage page / settings) so "skip" → Tiers 3/4.
-    }
-
-    /// Explicit wage entry from onboarding/settings. `nil` clears it (→ Tiers 3/4).
-    func setCostReceiptWage(_ wage: Double?) {
-        if let wage, wage > 0 {
-            hourlyWage = wage
-            defaults.set(wage, forKey: CostReceiptKeys.hourlyWage)
-        } else {
-            defaults.set(0.0, forKey: CostReceiptKeys.hourlyWage)
-        }
-        defaults.synchronize()
     }
 
     /// Clears the pending-challenge handoff written by the shield action extension.
@@ -805,7 +770,6 @@ class ChallengeManager: ObservableObject {
         userName              = defaults.string(forKey: kUserName) ?? ""
         completionScreenSeen  = defaults.bool(forKey: kCompletionScreenSeen)
         accessibilityMode     = defaults.bool(forKey: kAccessibilityMode)
-        hourlyWage            = defaults.double(forKey: kHourlyWage) == 0 ? 15.0 : defaults.double(forKey: kHourlyWage)
         graceDaysRemaining    = defaults.object(forKey: kGraceDaysRemaining) != nil ? defaults.integer(forKey: kGraceDaysRemaining) : 1
         emergencyPauseUsed    = defaults.bool(forKey: kEmergencyPauseUsed)
         emergencyPauseEnd     = defaults.object(forKey: kEmergencyPauseEnd) as? Date
@@ -846,28 +810,27 @@ class ChallengeManager: ObservableObject {
         }
     }
 
-    func recordBypassAudit(emotion: BypassEmotion, need: BypassNeed) {
+    func recordBypassAudit(emotion: EmotionTag) {
         lastBypassEmotion = emotion
-        lastBypassNeed = need
         bypassAuditEntries.insert(
-            BypassAuditEntry(date: Date(), emotion: emotion, need: need, challengeType: currentChallengeType),
+            BypassAuditEntry(date: Date(), emotion: emotion, challengeType: currentChallengeType),
             at: 0
         )
         saveToDefaults()
     }
 
-    // Personalized typing phrase based on last audit answers
+    // Personalized typing phrase based on the last audit emotion
     var personalizedTypingPhrase: String {
-        guard let emotion = lastBypassEmotion, let need = lastBypassNeed else {
+        guard let emotion = lastBypassEmotion else {
             return "I don't need this. I already have enough. This happens over and over again."
         }
-        return "I feel \(emotion.label.lowercased()) right now. What I actually need is \(need.label.lowercased()). Buying something will not give me that."
+        return "I feel \(emotion.label.lowercased()) right now. Buying something will not fix that. This happens over and over again."
     }
 
     // Most common emotion when bypassing (for insights)
-    var mostCommonBypassEmotion: BypassEmotion? {
+    var mostCommonBypassEmotion: EmotionTag? {
         guard !bypassAuditEntries.isEmpty else { return nil }
-        var counts: [BypassEmotion: Int] = [:]
+        var counts: [EmotionTag: Int] = [:]
         for entry in bypassAuditEntries { counts[entry.emotion, default: 0] += 1 }
         return counts.max(by: { $0.value < $1.value })?.key
     }
@@ -927,7 +890,6 @@ class ChallengeManager: ObservableObject {
         weeklyBypassAttempts = 0
         bypassTimestamps = []
         accessibilityMode = false
-        hourlyWage = 15.0
         weekStartDate = Date()
     }
 }
@@ -1058,9 +1020,30 @@ struct AppNotification: Identifiable, Codable {
 struct JournalEntry: Codable, Identifiable {
     var id = UUID()
     let date: Date
-    let mood: String
+    let mood: EmotionTag        // was a free emoji String; unified onto EmotionTag
     let temptationLevel: Int
     let note: String
+
+    init(id: UUID = UUID(), date: Date, mood: EmotionTag, temptationLevel: Int, note: String) {
+        self.id = id
+        self.date = date
+        self.mood = mood
+        self.temptationLevel = temptationLevel
+        self.note = note
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, mood, temptationLevel, note }
+
+    // Legacy-tolerant: old entries stored `mood` as a raw emoji string.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        date = (try? c.decode(Date.self, forKey: .date)) ?? Date()
+        let rawMood = (try? c.decode(String.self, forKey: .mood)) ?? ""
+        mood = EmotionTag.legacy(rawMood) ?? .neutral
+        temptationLevel = (try? c.decode(Int.self, forKey: .temptationLevel)) ?? 0
+        note = (try? c.decode(String.self, forKey: .note)) ?? ""
+    }
 }
 
 // MARK: - Bypass Journal Entry Model
@@ -1113,64 +1096,34 @@ struct BypassCopingChoice: Identifiable, Codable {
 }
 
 // MARK: - Bypass Audit (Reward Identification)
-enum BypassEmotion: String, Codable, CaseIterable {
-    case bored, stressed, anxious, lonely, excited, sad, fine
-
-    var label: String {
-        switch self {
-        case .bored:   return "Bored"
-        case .stressed: return "Stressed"
-        case .anxious: return "Anxious"
-        case .lonely:  return "Lonely"
-        case .excited: return "Excited"
-        case .sad:     return "Sad"
-        case .fine:    return "Fine"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .bored:   return "😑"
-        case .stressed: return "😤"
-        case .anxious: return "😰"
-        case .lonely:  return "😔"
-        case .excited: return "🤩"
-        case .sad:     return "😢"
-        case .fine:    return "😐"
-        }
-    }
-}
-
-enum BypassNeed: String, Codable, CaseIterable {
-    case stimulation, escape, comfort, connection, achievement
-
-    var label: String {
-        switch self {
-        case .stimulation:  return "Stimulation"
-        case .escape:       return "Escape"
-        case .comfort:      return "Comfort"
-        case .connection:   return "Connection"
-        case .achievement:  return "Achievement"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .stimulation:  return "bolt.fill"
-        case .escape:       return "figure.walk"
-        case .comfort:      return "heart.fill"
-        case .connection:   return "person.2.fill"
-        case .achievement:  return "star.fill"
-        }
-    }
-}
-
+//
+// Captures the urge-state emotion at a bypass attempt, on the canonical
+// EmotionTag. The old BypassNeed axis was retired in the V1 coherence pass
+// (the one deliberately lossy step). Decoding tolerates legacy rows that still
+// carry a BypassEmotion rawValue and an ignored `need` key.
 struct BypassAuditEntry: Identifiable, Codable {
     var id = UUID()
     let date: Date
-    let emotion: BypassEmotion
-    let need: BypassNeed
+    let emotion: EmotionTag
     let challengeType: ChallengeType
+
+    init(id: UUID = UUID(), date: Date, emotion: EmotionTag, challengeType: ChallengeType) {
+        self.id = id
+        self.date = date
+        self.emotion = emotion
+        self.challengeType = challengeType
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, emotion, challengeType }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        date = (try? c.decode(Date.self, forKey: .date)) ?? Date()
+        let rawEmotion = (try? c.decode(String.self, forKey: .emotion)) ?? ""
+        emotion = EmotionTag.legacy(rawEmotion) ?? .neutral
+        challengeType = (try? c.decode(ChallengeType.self, forKey: .challengeType)) ?? .pushups
+    }
 }
 
 // MARK: - Vault Item Model
@@ -1193,24 +1146,83 @@ struct VaultItem: Identifiable, Codable {
 }
 
 // MARK: - Emotion Tag
+//
+// The single canonical emotion taxonomy. It absorbs the old BypassEmotion
+// (urge-state affect) and the old free-emoji journal moods, so every surface
+// that captures a feeling (Vault decision, post-pushup reflection, urge audit,
+// journal entry) draws from one list. Reason capture is separate and lives in
+// ImpulseReason (Shared/CostReceipt.swift).
 enum EmotionTag: String, Codable, CaseIterable {
+    // Decision valence (original cases)
     case proud
     case neutral
     case regret
+    // Affective state (folded in from BypassEmotion + journal moods)
+    case bored
+    case stressed
+    case anxious
+    case lonely
+    case excited
+    case sad
 
     var label: String {
         switch self {
-        case .proud:   return "Proud"
-        case .neutral: return "Neutral"
-        case .regret:  return "Regret"
+        case .proud:    return "Proud"
+        case .neutral:  return "Neutral"
+        case .regret:   return "Regret"
+        case .bored:    return "Bored"
+        case .stressed: return "Stressed"
+        case .anxious:  return "Anxious"
+        case .lonely:   return "Lonely"
+        case .excited:  return "Excited"
+        case .sad:      return "Sad"
         }
     }
 
     var emoji: String {
         switch self {
-        case .proud:   return "💪"
-        case .neutral: return "😐"
-        case .regret:  return "😬"
+        case .proud:    return "💪"
+        case .neutral:  return "😐"
+        case .regret:   return "😬"
+        case .bored:    return "😑"
+        case .stressed: return "😤"
+        case .anxious:  return "😰"
+        case .lonely:   return "😔"
+        case .excited:  return "🤩"
+        case .sad:      return "😢"
+        }
+    }
+
+    /// 1 to 5 mood score, used by the journal insights (low affect to high).
+    var score: Int {
+        switch self {
+        case .proud:                  return 5
+        case .excited:                return 4
+        case .neutral:                return 3
+        case .bored, .stressed, .regret: return 2
+        case .anxious, .lonely, .sad: return 1
+        }
+    }
+
+    /// Maps a legacy stored value to the unified tag, so old entries decode
+    /// without loss of the feature: a BypassEmotion rawValue (only "fine" needs
+    /// remapping; the rest share names) or a legacy journal mood emoji. Returns
+    /// nil only for values we cannot place.
+    static func legacy(_ raw: String) -> EmotionTag? {
+        if let direct = EmotionTag(rawValue: raw) { return direct }
+        switch raw {
+        case "fine":      return .neutral   // BypassEmotion.fine
+        case "😌", "💪":  return .proud
+        case "🥳", "🤩":  return .excited
+        case "😐":        return .neutral
+        case "😤":        return .stressed
+        case "🤑":        return .stressed
+        case "😰":        return .anxious
+        case "😑":        return .bored
+        case "😔":        return .lonely
+        case "😢":        return .sad
+        case "😬":        return .regret
+        default:          return nil
         }
     }
 }

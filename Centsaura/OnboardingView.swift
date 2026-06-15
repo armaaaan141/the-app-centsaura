@@ -18,13 +18,11 @@ struct OnboardingView: View {
     @State private var legalAgreed = false
 
     // Cost Receipt setup
-    @State private var wageText = ""
-    @State private var isSalaried = false
     @State private var appNicknames: [String: String] = [:]
     @State private var appBudgets: [String: String] = [:]
     private let costStore = CostReceiptStore()
 
-    let totalPages = 16
+    let totalPages = 15
 
     var body: some View {
         ZStack {
@@ -52,8 +50,7 @@ struct OnboardingView: View {
                     page7.tag(11)
                     page8.tag(12)
                     pageCommitment.tag(13)
-                    pageWage.tag(14)
-                    pageAppConfig.tag(15)
+                    pageAppConfig.tag(14)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -270,23 +267,6 @@ struct OnboardingView: View {
             .disabled(!ready)
 
         case 14:
-            VStack(spacing: 12) {
-                Button {
-                    saveWage()
-                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
-                } label: {
-                    Text("Continue").primaryButtonStyle()
-                }
-                Button {
-                    // Skip → no wage. Receipt drops to Tiers 3/4 (money/count only).
-                    challenge.setCostReceiptWage(nil)
-                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
-                } label: {
-                    Text("Skip — I'd rather not say").ghostButtonStyle()
-                }
-            }
-
-        case 15:
             Button {
                 saveAppConfigs()
                 blocking.startChallenge(with: blocking.activitySelection, blockWebsites: autoBlockWebsites == true)
@@ -302,14 +282,6 @@ struct OnboardingView: View {
 
     // MARK: - Cost Receipt setup helpers
 
-    private func saveWage() {
-        let raw = Double(wageText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ""))
-        guard let raw, raw > 0 else { challenge.setCostReceiptWage(nil); return }
-        // Salaried users enter an annual figure → divide by 2080 work-hours/year.
-        let hourly = isSalaried ? raw / 2080.0 : raw
-        challenge.setCostReceiptWage(hourly)
-    }
-
     private func saveAppConfigs() {
         for token in blocking.activitySelection.applicationTokens {
             let key = CostReceiptStore.tokenKey(token)
@@ -319,65 +291,6 @@ struct OnboardingView: View {
                 AppMeta(nickname: nickname, weeklyBudget: (budget ?? 0) > 0 ? budget : nil, spentThisWeek: nil),
                 forKey: key
             )
-        }
-    }
-
-    // MARK: - Page: Hourly Wage
-
-    var pageWage: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            ZStack {
-                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 96, height: 96)
-                    .overlay(Circle().stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 1))
-                Image(systemName: "clock.badge.dollar")
-                    .font(.system(size: 44, weight: .bold))
-                    .foregroundColor(.centsauraCoral)
-            }.coralGlow()
-
-            VStack(spacing: 10) {
-                Text("What's an hour\nworth to you?")
-                    .font(.system(size: 30, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                    .multilineTextAlignment(.center)
-                Text("So the shield can show what a purchase really costs — in hours of your work, not just dollars.")
-                    .font(.system(size: 15, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-
-            VStack(spacing: 14) {
-                HStack(spacing: 8) {
-                    Text("$").font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                    TextField(isSalaried ? "Yearly salary" : "Per hour", text: $wageText)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundColor(.centsauraTextPrimary)
-                    Text(isSalaried ? "/year" : "/hour")
-                        .font(.system(size: 15, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                }
-                .padding(16)
-                .background(Color.centsauraCardBg)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.centsauraDivider, lineWidth: 1))
-
-                Toggle(isOn: $isSalaried) {
-                    Text("I'm salaried — let me enter my yearly pay")
-                        .font(.system(size: 14, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                }
-                .tint(.centsauraCoral)
-
-                Text("Stays on your device. You can skip this.")
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary.opacity(0.8))
-            }
-            .padding(.horizontal, 28)
-
-            Spacer()
         }
     }
 
