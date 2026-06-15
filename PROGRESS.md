@@ -49,9 +49,58 @@ BypassAuditEntry are ONLY used by the reward-audit + coping gates inside UnlockV
 Query 5 deletes. Retiring them now would mean doing Query 5's surgery twice, so they are
 folded into Query 5 (retire with decode-safe migration when their call sites are removed).
 
-Q4 done and green. NEXT: QUERY 5 (collapse UnlockView ~21 phases -> 4, pushups only).
-Q5 also retires CopingChoice + BypassAuditEntry (their only call sites are the gates Q5
-removes) with decode-safe migration.
+Q4 done and green. PAUSED mid-investigation of QUERY 5 (no code changed yet, tree clean
+and green at Q4 commit f7b6ea1). Resume notes below.
+
+## QUERY 5 resume notes (investigation done, implementation NOT started)
+
+Goal: collapse UnlockView (~1700 lines, ~21 phases) to 4 phases, pushups only.
+Target flow: Cost Receipt -> reflection (ImpulseReason dropdown + written >=15 chars,
+fuzzy-matched to nearest ImpulseReason via string similarity, NO AI) -> escalating
+pushups -> savings reveal.
+
+Current UnlockPhase cases (UnlockView.swift ~line 73):
+  goalReminder, goalConfirmation, mandatoryReflection, journalPrompt, emotionalSupport,
+  rewardAuditEmotion, instructions, countdown, exercising, wallSitting, typing,
+  unscrambling, breathing, punishmentComplete, savingsReveal, emotionTagging, hardBlocked,
+  deadlineExpired.
+
+KEEP / map to 4 phases:
+  - Cost Receipt  -> new/lead phase (reuse receiptText from Shared/CostReceipt.swift)
+  - reflection    -> mandatoryReflectionView (ImpulseReason dropdown + text + fuzzy match)
+  - pushups       -> instructions -> countdown -> exercising -> punishmentComplete
+  - savings reveal-> savingsRevealView
+  - KEEP escalation states: hardBlocked, deadlineExpired.
+
+REMOVE: goalReminder, goalConfirmation, journalPrompt, emotionalSupport (coping),
+  rewardAuditEmotion, wallSitting, typing, unscrambling, breathing, emotionTagging, and
+  the consequence-mirror/2nd-3rd-daily-confirmation gates.
+ALSO retire here (their only call sites are these removed gates): CopingChoice,
+  BypassCopingChoice, recordBypassCopingChoice, BypassAuditEntry, recordBypassAudit,
+  mostCommonBypassEmotion, personalizedTypingPhrase, lastBypassEmotion (decode-safe).
+
+Escalation to preserve (in ChallengeManager): reps 10 -> +5 -> +10 -> +15 by
+  weeklyUnlockCount, repsRequired, 3-hour deadline, hard block after 10 weekly unlocks
+  (isHardBlocked). Pushup rep counting via BodyPoseRepCounter + RepCountingEngine (native
+  Vision, do NOT touch).
+
+OPEN DECISIONS to confirm with founder before/while implementing:
+  1. Accessibility Mode currently swaps physical challenge for typing/unscramble, and the
+     ToS references it as the non-physical alternative (see memory). Q5 says remove typing
+     + unscramble. CONFLICT: removing them drops the legally-referenced non-physical option
+     (App Review / accessibility / 13-17 supervision implications). Decide: (a) keep ONE
+     minimal non-physical fallback gated behind accessibilityMode, or (b) remove fully and
+     update ToS separately. Pushups-only is constraint 4, so leaning (b) but flag it.
+  2. savingsRevealView "how much were you about to spend?" amount logging (loggedBypassAmount)
+     is the one non-pushup bit in the 4-phase spec. Keep it (it feeds savings stats) or cut?
+
+SKILLS to use for the rewrite (founder asked): apple-hig-expert (lock the 4-phase flow to
+  iOS patterns) before implementing; adversarial-reviewer or code-reviewer to audit the
+  collapse after the build passes.
+
+Also Q5 must ensure ReflectionGateView (in-app reflection) and UnlockView do not DUPLICATE
+the reflection step. Trace how UnlockView is entered (deep link centsaura://punishment vs
+ReflectionGate "do pushups" handoff) before finalizing which surface owns the reflection.
 
 Boundary fixes shipped in this pass (privacy):
 - CostEvents no longer sync to Supabase at all (carried token_key + reflection_text).
