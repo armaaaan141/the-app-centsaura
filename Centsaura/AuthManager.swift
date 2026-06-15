@@ -65,6 +65,31 @@ final class AuthManager: ObservableObject, @unchecked Sendable {
         return .confirmationRequired
     }
 
+    // MARK: - Profile (write onboarding data to the authenticated row)
+
+    /// Mirrors onboarding-collected profile fields to the signed-in user's
+    /// `challenges` row (RLS restricts writes to the caller's own row). Local
+    /// ChallengeManager stays the source of truth for app state; this is the
+    /// durable server mirror so name + goal survive reinstalls. Best-effort:
+    /// failures are logged, not surfaced (onboarding must not block on network).
+    @MainActor
+    func updateProfile(name: String? = nil, goal: String? = nil) async {
+        guard let userID = currentUserID else { return }
+        var payload: [String: String] = [:]
+        if let name, !name.isEmpty { payload["display_name"] = name }
+        if let goal, !goal.isEmpty { payload["user_goal"] = goal }
+        guard !payload.isEmpty else { return }
+        do {
+            try await supabase
+                .from("challenges")
+                .update(payload)
+                .eq("user_id", value: userID)
+                .execute()
+        } catch {
+            print("Profile sync failed: \(error.localizedDescription)")
+        }
+    }
+
     // MARK: - Sign Out
 
     @MainActor

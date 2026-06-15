@@ -3,6 +3,7 @@ import FamilyControls
 
 struct OnboardingView: View {
     @EnvironmentObject var challenge: ChallengeManager
+    @EnvironmentObject var auth: AuthManager
     @StateObject private var blocking = BlockingManager.shared
     @State private var currentPage = 0
     @State private var spherePulse = false
@@ -17,12 +18,15 @@ struct OnboardingView: View {
     @State private var legalScrolledToBottom = false
     @State private var legalAgreed = false
 
-    // Cost Receipt setup
-    @State private var appNicknames: [String: String] = [:]
-    @State private var appBudgets: [String: String] = [:]
-    private let costStore = CostReceiptStore()
+    // Account step (Supabase auth, lives inside onboarding before any personal data)
+    @State private var authEmail = ""
+    @State private var authPassword = ""
+    @State private var authIsSignUp = true
+    @State private var authError: String? = nil
+    @State private var authBusy = false
+    @AppStorage("hasAgreedToTerms") private var hasAgreedToTerms = false
 
-    let totalPages = 15
+    let totalPages = 13
 
     var body: some View {
         ZStack {
@@ -36,21 +40,19 @@ struct OnboardingView: View {
 
             VStack(spacing: 0) {
                 TabView(selection: $currentPage) {
-                    page1.tag(0)
-                    page2.tag(1)
-                    page3.tag(2)
-                    pageLegal.tag(3)
-                    pageName.tag(4)
-                    pageGoal.tag(5)
-                    pageAccessibility.tag(6)
-                    page4.tag(7)
-                    pageAppLockInfo.tag(8)
-                    page5.tag(9)
-                    page6.tag(10)
-                    page7.tag(11)
-                    page8.tag(12)
-                    pageCommitment.tag(13)
-                    pageAppConfig.tag(14)
+                    pageIntro.tag(0)          // merged swipe intro (was page1/2/3)
+                    pageLegal.tag(1)          // legal + 13+ gate, before any personal data
+                    pageAccount.tag(2)        // Supabase sign up / log in (auth gate)
+                    pageAppLockInfo.tag(3)    // primes the Screen Time grant
+                    page4.tag(4)              // Screen Time permission (camera deferred to first pushup)
+                    pageName.tag(5)           // writes to the authenticated row
+                    pageGoal.tag(6)           // writes to the authenticated row
+                    pageAccessibility.tag(7)
+                    page5.tag(8)              // FamilyActivityPicker + category warning
+                    page6.tag(9)              // browser double-check
+                    page7.tag(10)             // Screen Time passcode (anti-tamper)
+                    page8.tag(11)             // disable app deletion (anti-tamper)
+                    pageCommitment.tag(12)    // final step, starts the challenge
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
@@ -70,8 +72,17 @@ struct OnboardingView: View {
                     .padding(.bottom, 52)
             }
         }
-        .onAppear { spherePulse = true }
-    
+        .onAppear {
+            spherePulse = true
+            // Resume sensibly. Already signed in (mid-onboarding) skips intro/legal/
+            // account. A returning signed-out user who already agreed jumps to the
+            // account step to re-authenticate. Brand-new users start at the intro.
+            if auth.isAuthenticated {
+                if currentPage < 3 { currentPage = 3 }
+            } else if hasAgreedToTerms {
+                if currentPage < 2 { currentPage = 2 }
+            }
+        }
         .familyActivityPicker(isPresented: $showAppPicker, selection: $blocking.activitySelection)
         .onChange(of: showAppPicker) { _, isShowing in
             if !isShowing { blocking.saveSelection() }
@@ -84,58 +95,59 @@ struct OnboardingView: View {
     @ViewBuilder
     var ctaButton: some View {
         switch currentPage {
-        case 0, 1, 2, 6, 10:
+        // Intro, accessibility, browser double-check: plain advance.
+        case 0, 7, 9:
             Button {
                 withAnimation(.spring(response: 0.35)) { currentPage += 1 }
             } label: {
-                Text("Continue").primaryButtonStyle()
+                Text(currentPage == 0 ? "Get Started" : "Continue").primaryButtonStyle()
             }
 
-        case 3:
+        // Legal + age gate (sets hasAgreedToTerms before any personal data).
+        case 1:
             let canAccept = legalScrolledToBottom && legalAgreed
             Button {
+                hasAgreedToTerms = true
                 withAnimation(.spring(response: 0.35)) { currentPage += 1 }
             } label: {
-                Text(legalScrolledToBottom ? "I Agree — Continue" : "Scroll to Read")
+                Text(legalScrolledToBottom ? "I Agree, Continue" : "Scroll to Read")
                     .primaryButtonStyle()
                     .opacity(canAccept ? 1.0 : 0.38)
             }
             .disabled(!canAccept)
 
-        case 8:
+        // Account: Supabase sign up / log in. Hard gate.
+        case 2:
+            Button { performAuth() } label: {
+                if authBusy {
+                    ProgressView()
+                        .tint(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(
+                            LinearGradient(
+                                colors: [.centsauraCoral, .centsauraCoralDeep],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .cornerRadius(999)
+                } else {
+                    Text(authIsSignUp ? "Create Account" : "Log In").primaryButtonStyle()
+                }
+            }
+            .disabled(authBusy)
+
+        // App-lock info (primes the grant).
+        case 3:
             Button {
                 withAnimation(.spring(response: 0.35)) { currentPage += 1 }
             } label: {
                 Text("Got it").primaryButtonStyle()
             }
 
+        // Screen Time permission (camera deferred to first pushup use).
         case 4:
-            Button {
-                let trimmed = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    challenge.saveName(trimmed)
-                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
-                }
-            } label: {
-                Text("Continue").primaryButtonStyle()
-            }
-            .disabled(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
-
-        case 5:
-            Button {
-                let trimmed = goalText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    challenge.saveGoal(trimmed)
-                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
-                }
-            } label: {
-                Text("Save My Goal").primaryButtonStyle()
-            }
-            .disabled(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
-
-        case 7:
             Button {
                 isRequestingAuth = true
                 Task {
@@ -193,10 +205,41 @@ struct OnboardingView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Centsaura needs Screen Time permission to block apps. Go to Settings → Screen Time and enable it, then try again.")
+                Text("Centsaura needs Screen Time permission to block apps. Go to Settings, Screen Time and enable it, then try again.")
             }
 
-        case 9:
+        // Name (writes to the authenticated row).
+        case 5:
+            Button {
+                let trimmed = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    challenge.saveName(trimmed)
+                    Task { await auth.updateProfile(name: trimmed) }
+                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+                }
+            } label: {
+                Text("Continue").primaryButtonStyle()
+            }
+            .disabled(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(nameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
+
+        // Goal (writes to the authenticated row).
+        case 6:
+            Button {
+                let trimmed = goalText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    challenge.saveGoal(trimmed)
+                    Task { await auth.updateProfile(goal: trimmed) }
+                    withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+                }
+            } label: {
+                Text("Save My Goal").primaryButtonStyle()
+            }
+            .disabled(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(goalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1.0)
+
+        // Blocked-app picker (apps/categories only; nicknames + budgets deferred post-V1).
+        case 8:
             VStack(spacing: 12) {
                 Button { showAppPicker = true } label: {
                     HStack(spacing: 8) {
@@ -218,7 +261,8 @@ struct OnboardingView: View {
                          && blocking.activitySelection.categoryTokens.isEmpty ? 0.5 : 1.0)
             }
 
-        case 11:
+        // Passcode.
+        case 10:
             VStack(spacing: 12) {
                 Button {
                     if let url = URL(string: "App-prefs:SCREEN_TIME") {
@@ -234,7 +278,8 @@ struct OnboardingView: View {
                 }
             }
 
-        case 12:
+        // Anti-tamper (disable app deletion).
+        case 11:
             VStack(spacing: 12) {
                 Button {
                     if let url = URL(string: "App-prefs:SCREEN_TIME") {
@@ -250,123 +295,70 @@ struct OnboardingView: View {
                 Button {
                     withAnimation(.spring(response: 0.35)) { currentPage += 1 }
                 } label: {
-                    Text("Almost there — Last step").primaryButtonStyle()
+                    Text("Almost there, last step").primaryButtonStyle()
                 }
             }
 
-        case 13:
+        // Commitment + Start (final step; pageAppConfig removed).
+        case 12:
             let ready = commitmentText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 == commitmentPhrase.lowercased()
             Button {
-                withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+                let name = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                let goal = goalText.trimmingCharacters(in: .whitespacesAndNewlines)
+                blocking.startChallenge(with: blocking.activitySelection, blockWebsites: autoBlockWebsites == true)
+                challenge.startChallenge()
+                Task { await auth.updateProfile(name: name.isEmpty ? nil : name, goal: goal.isEmpty ? nil : goal) }
             } label: {
-                Text("Continue")
+                Text("Start My 30 Days")
                     .primaryButtonStyle()
                     .opacity(ready ? 1.0 : 0.4)
             }
             .disabled(!ready)
-
-        case 14:
-            Button {
-                saveAppConfigs()
-                blocking.startChallenge(with: blocking.activitySelection, blockWebsites: autoBlockWebsites == true)
-                challenge.startChallenge()
-            } label: {
-                Text("Start My 30 Days").primaryButtonStyle()
-            }
 
         default:
             EmptyView()
         }
     }
 
-    // MARK: - Cost Receipt setup helpers
+    // MARK: - Account auth action
 
-    private func saveAppConfigs() {
-        for token in blocking.activitySelection.applicationTokens {
-            let key = CostReceiptStore.tokenKey(token)
-            let nickname = appNicknames[key]?.trimmingCharacters(in: .whitespaces) ?? ""
-            let budget = Double(appBudgets[key]?.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "") ?? "")
-            costStore.setAppMeta(
-                AppMeta(nickname: nickname, weeklyBudget: (budget ?? 0) > 0 ? budget : nil, spentThisWeek: nil),
-                forKey: key
-            )
+    private func performAuth() {
+        let email = authEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard email.contains("@"), email.contains("."), authPassword.count >= 6 else {
+            authError = "Enter a valid email and a password of at least 6 characters."
+            return
         }
-    }
-
-    // MARK: - Page: Per-App Budgets + Nicknames
-
-    var pageAppConfig: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 10) {
-                Text("Name your blocks")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Give each app a nickname and an optional monthly budget. The shield uses these to show what opening it costs.")
-                    .font(.system(size: 14, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-            .padding(.top, 40)
-
-            let tokens = Array(blocking.activitySelection.applicationTokens)
-            if tokens.isEmpty {
-                Spacer()
-                Text("You blocked categories or websites — no per-app setup needed. You can add budgets later in Settings.")
-                    .font(.system(size: 14, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
-                Spacer()
-            } else {
-                ScrollView {
-                    VStack(spacing: 14) {
-                        ForEach(Array(tokens.enumerated()), id: \.offset) { index, token in
-                            appConfigRow(index: index, key: CostReceiptStore.tokenKey(token))
+        authBusy = true
+        authError = nil
+        Task {
+            do {
+                if authIsSignUp {
+                    let outcome = try await auth.signUp(email: email, password: authPassword)
+                    await MainActor.run {
+                        authBusy = false
+                        switch outcome {
+                        case .signedIn:
+                            withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+                        case .confirmationRequired:
+                            authError = "Check your inbox to confirm your email, then log in."
+                            authIsSignUp = false
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
+                } else {
+                    try await auth.signIn(email: email, password: authPassword)
+                    await MainActor.run {
+                        authBusy = false
+                        withAnimation(.spring(response: 0.35)) { currentPage += 1 }
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    authBusy = false
+                    authError = auth.friendlyError(error)
                 }
             }
         }
-    }
-
-    private func appConfigRow(index: Int, key: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Blocked app #\(index + 1)")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundColor(.centsauraCoral)
-            TextField("Nickname (e.g. Shein)", text: nicknameBinding(key))
-                .font(.system(size: 15, design: .rounded))
-                .foregroundColor(.centsauraTextPrimary)
-                .padding(12)
-                .background(Color.centsauraCardBg)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            HStack(spacing: 8) {
-                Text("$").foregroundColor(.centsauraTextSecondary)
-                TextField("Monthly budget (optional)", text: budgetBinding(key))
-                    .keyboardType(.decimalPad)
-                    .font(.system(size: 15, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("/week").font(.system(size: 13, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-            }
-            .padding(12)
-            .background(Color.centsauraCardBg)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-        .padding(14)
-        .background(Color.centsauraCardElevated)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-    }
-
-    private func nicknameBinding(_ key: String) -> Binding<String> {
-        Binding(get: { appNicknames[key] ?? "" }, set: { appNicknames[key] = $0 })
-    }
-    private func budgetBinding(_ key: String) -> Binding<String> {
-        Binding(get: { appBudgets[key] ?? "" }, set: { appBudgets[key] = $0 })
     }
 
     // MARK: - Page: Accessibility
@@ -534,79 +526,144 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Page 1 - Brand
-    var page1: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            Image("CentsauraLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 110, height: 110)
-                .scaleEffect(spherePulse ? 1.05 : 1.0)
-                .animation(.easeInOut(duration: 2.5).repeatForever(autoreverses: true), value: spherePulse)
-            VStack(spacing: 10) {
-                Text("Centsaura")
-                    .font(.system(size: 40, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Take control of your\nspending. For real this time.")
-                    .font(.system(size: 18, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
+    // MARK: - Page: Intro (merged brand + how it works + 30-day framing)
+    var pageIntro: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 26) {
+                Spacer(minLength: 28)
+
+                Image("CentsauraLogo")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 104, height: 104)
+                    .scaleEffect(spherePulse ? 1.05 : 1.0)
+                    .animation(.easeInOut(duration: 2.5).repeatForever(autoreverses: true), value: spherePulse)
+
+                VStack(spacing: 8) {
+                    Text("Centsaura")
+                        .font(.system(size: 38, weight: .black, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                    Text("Take control of your spending. For real this time.")
+                        .font(.system(size: 17, design: .rounded))
+                        .foregroundColor(.centsauraTextSecondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                VStack(alignment: .leading, spacing: 16) {
+                    featureRow(icon: "xmark.app.fill",                     text: "Blocks Amazon, SHEIN, Temu and more")
+                    featureRow(icon: "figure.strengthtraining.traditional", text: "Bypass attempts cost you a set of push-ups")
+                    featureRow(icon: "flame.fill",                          text: "Clean days build your streak and XP")
+                }
+                .padding(18)
+                .background(Color.centsauraCardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.centsauraDivider, lineWidth: 1))
+
+                Text("Commit to 30 days of conscious spending. The apps stay blocked the whole time. Completing the challenge does not unlock them, that is the whole point.")
+                    .font(.system(size: 14, design: .rounded))
+                    .foregroundColor(.centsauraTextSecondary.opacity(0.85))
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+
+                Spacer(minLength: 28)
             }
-            Spacer()
+            .padding(.horizontal, 28)
         }
-        .padding(.horizontal, 32)
     }
 
-    // MARK: - Page 2 - How it works
-    var page2: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            ZStack {
-                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 96, height: 96).overlay(Circle().stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 1))
-                Image(systemName: "shield.fill")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundColor(.centsauraCoral)
-            }.coralGlow()
-            Text("How it works")
-                .font(.system(size: 30, weight: .black, design: .rounded))
-                .foregroundColor(.centsauraTextPrimary)
-            VStack(alignment: .leading, spacing: 18) {
-                featureRow(icon: "xmark.app.fill",                    text: "Blocks Amazon, SHEIN, Temu and more")
-                featureRow(icon: "figure.strengthtraining.traditional", text: "Bypass attempts result in a physical challenge")
-                featureRow(icon: "flame.fill",                         text: "Clean days build your streak and XP")
-            }
-            Spacer()
-        }.padding(.horizontal, 32)
-    }
+    // MARK: - Page: Account (Supabase auth, before any personal data)
+    var pageAccount: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                Spacer(minLength: 24)
 
-    // MARK: - Page 3 - The Challenge
-    var page3: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            ZStack {
-                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 96, height: 96).overlay(Circle().stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 1))
-                Image(systemName: "calendar.badge.checkmark")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundColor(.centsauraCoral)
-            }.coralGlow()
-            VStack(spacing: 12) {
-                Text("The 30-Day\nChallenge")
-                    .font(.system(size: 32, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                    .multilineTextAlignment(.center)
-                Text("Commit to 30 days of conscious spending.\nNo impulse purchases. No exceptions.")
-                    .font(.system(size: 17, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                Text("The apps stay blocked the entire time. Completing a challenge does not unlock them — that's the point.")
-                    .font(.system(size: 13, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary.opacity(0.6))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 4)
+                ZStack {
+                    Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 88, height: 88)
+                        .overlay(Circle().stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 1))
+                    Image(systemName: "person.badge.key.fill")
+                        .font(.system(size: 38, weight: .bold))
+                        .foregroundColor(.centsauraCoral)
+                }.coralGlow()
+
+                VStack(spacing: 8) {
+                    Text(authIsSignUp ? "Create your account" : "Welcome back")
+                        .font(.system(size: 28, weight: .black, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                        .multilineTextAlignment(.center)
+                    Text(authIsSignUp
+                         ? "Your progress syncs securely to your account so it survives a reinstall."
+                         : "Log in to pick up your streak where you left off.")
+                        .font(.system(size: 14, design: .rounded))
+                        .foregroundColor(.centsauraTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                }
+
+                VStack(spacing: 12) {
+                    TextField("Email", text: $authEmail)
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.system(size: 16, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                        .padding(14)
+                        .background(Color.centsauraCardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.centsauraDivider, lineWidth: 1))
+
+                    SecureField("Password", text: $authPassword)
+                        .textContentType(authIsSignUp ? .newPassword : .password)
+                        .font(.system(size: 16, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                        .padding(14)
+                        .background(Color.centsauraCardBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.centsauraDivider, lineWidth: 1))
+
+                    if let authError {
+                        Text(authError)
+                            .font(.system(size: 13, design: .rounded))
+                            .foregroundColor(.centsauraCoral)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .padding(.horizontal, 28)
+
+                if !authIsSignUp {
+                    Button {
+                        let email = authEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard email.contains("@") else {
+                            authError = "Enter your email above first, then tap reset."
+                            return
+                        }
+                        Task {
+                            try? await auth.resetPassword(email: email)
+                            await MainActor.run { authError = "Password reset link sent. Check your inbox." }
+                        }
+                    } label: {
+                        Text("Forgot password?")
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundColor(.centsauraTextSecondary)
+                            .underline()
+                    }
+                }
+
+                Button {
+                    withAnimation(.spring(response: 0.3)) {
+                        authIsSignUp.toggle()
+                        authError = nil
+                    }
+                } label: {
+                    Text(authIsSignUp ? "Already have an account? Log in" : "New here? Create an account")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundColor(.centsauraCoral)
+                }
+
+                Spacer(minLength: 24)
             }
-            Spacer()
-        }.padding(.horizontal, 32)
+            .padding(.horizontal, 28)
+        }
     }
 
     // MARK: - Name Page

@@ -43,11 +43,16 @@ CREATE TABLE public.challenges (
   start_date       TIMESTAMPTZ,
   streak_count     INTEGER     NOT NULL DEFAULT 0,
   bypass_count     INTEGER     NOT NULL DEFAULT 0,
+  display_name     TEXT                 DEFAULT '',  -- user's own first name (NOT an app name); synced from onboarding
   user_goal        TEXT                 DEFAULT '',
   aura_level       INTEGER     NOT NULL DEFAULT 0,
   xp_points        INTEGER     NOT NULL DEFAULT 0,
   UNIQUE (user_id)
 );
+
+-- For deployments that created `challenges` before the display_name column existed,
+-- run this once (safe to re-run):
+--     ALTER TABLE public.challenges ADD COLUMN IF NOT EXISTS display_name TEXT DEFAULT '';
 
 -- ── Row Level Security: users can only touch their own row ────────────────────
 ALTER TABLE public.challenges ENABLE ROW LEVEL SECURITY;

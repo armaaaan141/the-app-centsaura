@@ -15,8 +15,17 @@ session, and at least once every 5 queries. Build (filtered) between every query
                   JournalEntry.mood -> EmotionTag, Journal tab still working. Journal
                   helpers (moodScore, recentMoodAverage, avgTemptationThisWeek) remain
                   transitional, to be removed in Query 6.
-- [ ] QUERY 4   - Move auth into onboarding (before any personal data). Merge pitch
-                  pages into a swipe intro. Build after.
+- [x] QUERY 4   - Auth moved INTO onboarding before any personal data. DONE (build green).
+                  New page order (13 pages, 0-12): 0 Intro (merged 3 pitch pages),
+                  1 Legal+13+ gate, 2 Account (Supabase signup/login/forgot), 3 App-lock
+                  info, 4 Permissions (Screen Time ONLY; camera deferred to first pushup),
+                  5 Name (-> row), 6 Goal (-> row), 7 Accessibility, 8 Blocked-app picker
+                  (apps/categories + category warning; nicknames/budgets REMOVED, deferred
+                  post-V1), 9 Browser double-check, 10 Passcode, 11 Disable app deletion,
+                  12 Commitment + Start. AuthManager.updateProfile(name:goal:) writes both
+                  to the challenges row; display_name column added in supabase-setup.md
+                  (RLS unchanged). ContentView routes signed-out/unfinished users into
+                  onboarding; standalone AuthRootView/ConsentView no longer top-level gates.
 - [ ] QUERY 5   - Flatten UnlockView from ~21 phases to 4 (Cost Receipt -> reflection
                   -> escalating pushups -> savings reveal). Pushups only. Build after.
 - [ ] QUERY 6   - Replace Journal AND Vault with the Insight tab (Swift Charts, coral /
@@ -40,8 +49,9 @@ BypassAuditEntry are ONLY used by the reward-audit + coping gates inside UnlockV
 Query 5 deletes. Retiring them now would mean doing Query 5's surgery twice, so they are
 folded into Query 5 (retire with decode-safe migration when their call sites are removed).
 
-IN PROGRESS: QUERY 4 (auth into onboarding). Page-order design pending founder confirm
-before the restructure (high-risk auth/routing change).
+Q4 done and green. NEXT: QUERY 5 (collapse UnlockView ~21 phases -> 4, pushups only).
+Q5 also retires CopingChoice + BypassAuditEntry (their only call sites are the gates Q5
+removes) with decode-safe migration.
 
 Boundary fixes shipped in this pass (privacy):
 - CostEvents no longer sync to Supabase at all (carried token_key + reflection_text).
