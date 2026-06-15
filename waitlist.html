@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Centsaura. Stop the impulse. Rebuild the habit.</title>
+<meta name="description" content="Centsaura blocks the shopping apps that drain you, shows the real cost in the moment, and rebuilds the habit so you stop reaching for it. Free. No ads." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --bg: #0b0908;
+    --bg-2: #131010;
+    --card: #171311;
+    --card-2: #1f1916;
+    --line: #2b2420;
+    --coral: #e8604a;
+    --coral-deep: #b03020;
+    --coral-soft: rgba(232, 96, 74, 0.13);
+    --gold: #ffb800;
+    --text: #f2ede9;
+    --text-dim: #9a8f88;
+    --text-faint: #6c615b;
+    --display: "Fraunces", Georgia, serif;
+    --body: "Hanken Grotesk", system-ui, sans-serif;
+    --maxw: 980px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* warm-black atmosphere: a slow coral aurora behind everything */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -30% -10% auto -10%;
+    height: 90vh;
+    background:
+      radial-gradient(60% 55% at 50% 0%, rgba(232, 96, 74, 0.22), transparent 70%),
+      radial-gradient(40% 40% at 80% 10%, rgba(255, 184, 0, 0.07), transparent 70%);
+    filter: blur(20px);
+    z-index: -2;
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+    background-size: 3px 3px;
+    z-index: -1;
+    pointer-events: none;
+  }
+  @keyframes drift {
+    from { transform: translate3d(-3%, 0, 0) scale(1.05); opacity: 0.9; }
+    to   { transform: translate3d(4%, 2%, 0) scale(1.15); opacity: 1; }
+  }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
+
+  /* type */
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.04; letter-spacing: -0.015em; }
+  .serif { font-family: var(--display); }
+
+  a { color: inherit; text-decoration: none; }
+
+  /* ---------- entrance motion ---------- */
+  .rise { opacity: 0; transform: translateY(22px); }
+  .rise.in { opacity: 1; transform: none; transition: opacity 0.7s cubic-bezier(.2,.7,.2,1), transform 0.7s cubic-bezier(.2,.7,.2,1); }
+
+  /* hero load stagger */
+  .lift { opacity: 0; transform: translateY(26px); animation: lift 0.85s cubic-bezier(.2,.75,.2,1) forwards; }
+  @keyframes lift { to { opacity: 1; transform: none; } }
+
+  /* ---------- nav ---------- */
+  header {
+    position: relative; z-index: 3;
+    display: flex; align-items: center; justify-content: space-between;
+    max-width: var(--maxw); margin: 0 auto; padding: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 21px; letter-spacing: -0.01em; }
+  .brand .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 16px var(--coral); }
+  .nav-tag { font-size: 13px; color: var(--text-dim); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 46px 0 30px; text-align: center; position: relative; z-index: 2; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--coral); margin-bottom: 22px;
+  }
+  .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--coral); opacity: 0.6; }
+
+  .hero h1 { font-size: clamp(42px, 9vw, 78px); }
+  .hero h1 .em { color: var(--coral); font-style: italic; font-weight: 500; }
+
+  .hero p.sub {
+    max-width: 30ch; margin: 22px auto 0; font-size: clamp(17px, 2.6vw, 20px);
+    color: var(--text-dim); line-height: 1.5;
+  }
+  @media (min-width: 640px) { .hero p.sub { max-width: 46ch; } }
+
+  .free-badge {
+    display: inline-flex; align-items: center; gap: 9px; margin-top: 26px;
+    background: var(--coral-soft); border: 1px solid rgba(232, 96, 74, 0.4);
+    color: var(--text); font-size: 14px; font-weight: 600;
+    padding: 9px 16px; border-radius: 999px;
+  }
+  .free-badge .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 10px var(--coral); }
+
+  .cta-row { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+  .btn {
+    font-family: var(--body); font-weight: 700; font-size: 17px; cursor: pointer;
+    border: none; border-radius: 14px; padding: 16px 30px; color: #fff;
+    background: linear-gradient(135deg, var(--coral), var(--coral-deep));
+    box-shadow: 0 10px 30px rgba(232, 96, 74, 0.32);
+    position: relative; overflow: hidden; transition: transform 0.18s ease, box-shadow 0.25s ease;
+    animation: glow 3.4s ease-in-out infinite;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(232, 96, 74, 0.45); }
+  .btn:active { transform: translateY(0); }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 10px 30px rgba(232, 96, 74, 0.28); }
+    50% { box-shadow: 0 12px 44px rgba(232, 96, 74, 0.5); }
+  }
+
+  .count {
+    font-size: 15px; color: var(--text-dim);
+  }
+  .count b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+  /* ---------- steps ---------- */
+  section { position: relative; z-index: 2; }
+  .steps { padding: 64px 0 16px; }
+  .steps-grid { display: grid; gap: 14px; }
+  @media (min-width: 720px) { .steps-grid { grid-template-columns: repeat(3, 1fr); } }
+  .step {
+    border: 1px solid var(--line); border-radius: 18px; padding: 24px 22px;
+    background: linear-gradient(180deg, var(--card), var(--bg-2));
+  }
+  .step .n { font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--coral); letter-spacing: 0.05em; }
+  .step h3 { font-size: 22px; margin: 12px 0 8px; }
+  .step p { color: var(--text-dim); font-size: 15.5px; }
+
+  /* ---------- section heading ---------- */
+  .sec-head { text-align: center; margin: 0 auto 36px; max-width: 30ch; }
+  .sec-head .kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--coral); }
+  .sec-head h2 { font-size: clamp(30px, 6vw, 44px); margin-top: 12px; }
+
+  /* ---------- features ---------- */
+  .features { padding: 74px 0; }
+  .feat-grid { display: grid; gap: 14px; }
+  @media (min-width: 680px) { .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+  .feat {
+    border: 1px solid var(--line); border-radius: 18px; padding: 26px;
+    background: var(--card); transition: border-color 0.3s ease, transform 0.3s ease, background 0.3s ease;
+  }
+  .feat:hover { border-color: rgba(232, 96, 74, 0.45); transform: translateY(-3px); background: var(--card-2); }
+  .feat .ic {
+    width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
+    background: var(--coral-soft); color: var(--coral); margin-bottom: 16px;
+  }
+  .feat .ic svg { width: 21px; height: 21px; stroke: var(--coral); stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .feat h3 { font-size: 21px; margin-bottom: 8px; }
+  .feat p { color: var(--text-dim); font-size: 15.5px; }
+
+  /* ---------- free band ---------- */
+  .freeband {
+    text-align: center; padding: 60px 26px; border-radius: 26px;
+    border: 1px solid rgba(232, 96, 74, 0.3);
+    background:
+      radial-gradient(80% 120% at 50% 0%, rgba(232, 96, 74, 0.14), transparent 70%),
+      var(--card);
+  }
+  .freeband h2 { font-size: clamp(30px, 6.4vw, 46px); }
+  .freeband h2 .em { color: var(--coral); font-style: italic; font-weight: 500; }
+  .freeband p { color: var(--text-dim); max-width: 44ch; margin: 16px auto 0; }
+
+  /* ---------- signup ---------- */
+  .signup { padding: 84px 0 30px; }
+  .form-card {
+    max-width: 540px; margin: 0 auto; border: 1px solid var(--line); border-radius: 22px;
+    padding: 30px 26px 34px; background: linear-gradient(180deg, var(--card-2), var(--card));
+  }
+  .field { width: 100%; }
+  .field input[type="email"] {
+    width: 100%; font-family: var(--body); font-size: 16px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 13px;
+    padding: 15px 16px; transition: border-color 0.2s ease;
+  }
+  .field input[type="email"]::placeholder { color: var(--text-faint); }
+  .field input[type="email"]:focus { outline: none; border-color: var(--coral); }
+
+  .seg-label { font-size: 13.5px; color: var(--text-dim); margin: 20px 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 9px; }
+  .chip {
+    font-family: var(--body); font-size: 14px; font-weight: 600; color: var(--text-dim);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+    padding: 9px 15px; cursor: pointer; transition: all 0.18s ease;
+  }
+  .chip:hover { border-color: var(--text-faint); color: var(--text); }
+  .chip.on { background: var(--coral-soft); border-color: var(--coral); color: var(--coral); }
+
+  .beta { display: flex; align-items: center; gap: 11px; margin: 22px 0 24px; cursor: pointer; user-select: none; }
+  .beta input { position: absolute; opacity: 0; pointer-events: none; }
+  .beta .box {
+    width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--bg); display: grid; place-items: center; transition: all 0.18s ease; flex: none;
+  }
+  .beta .box svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 0.15s ease; }
+  .beta input:checked + .box { background: var(--coral); border-color: var(--coral); }
+  .beta input:checked + .box svg { opacity: 1; }
+  .beta span { font-size: 15px; color: var(--text); }
+
+  .submit { width: 100%; }
+
+  .status { margin-top: 16px; text-align: center; font-size: 15px; min-height: 22px; }
+  .status.err { color: var(--coral); }
+  .status.ok { color: var(--gold); }
+
+  .success {
+    display: none; text-align: center;
+  }
+  .success.show { display: block; animation: lift 0.6s cubic-bezier(.2,.75,.2,1) forwards; }
+  .success .ring {
+    width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center;
+    background: var(--coral-soft); border: 1px solid var(--coral);
+  }
+  .success .ring svg { width: 26px; height: 26px; stroke: var(--coral); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .success h3 { font-size: 26px; }
+  .success p { color: var(--text-dim); margin-top: 8px; }
+
+  /* ---------- footer ---------- */
+  footer { text-align: center; padding: 56px 22px 60px; color: var(--text-faint); font-size: 14px; }
+  footer .fbrand { font-family: var(--display); color: var(--text-dim); font-size: 16px; }
+  footer .free { color: var(--coral); font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .rise, .lift, .success.show { opacity: 1 !important; transform: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand lift" style="animation-delay: 0.05s"><span class="dot"></span>Centsaura</div>
+  <span class="nav-tag lift" style="animation-delay: 0.1s">Early access</span>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero wrap">
+    <div class="eyebrow lift" style="animation-delay: 0.15s">A spending blocker that ends the loop</div>
+    <h1 class="lift" style="animation-delay: 0.22s">Stop the impulse.<br /><span class="em">Rebuild the habit.</span></h1>
+    <p class="sub lift" style="animation-delay: 0.34s">Most blockers lock the app and quit there. Centsaura stops the urge in the moment and rebuilds the habit underneath, so you stop reaching for it.</p>
+    <div class="lift" style="animation-delay: 0.44s">
+      <span class="free-badge"><span class="pip"></span>Free forever. No ads.</span>
+    </div>
+    <div class="cta-row lift" style="animation-delay: 0.54s">
+      <a href="#join" class="btn">Get early access</a>
+      <p class="count">Join <b id="countNum">0</b> people changing their habits.</p>
+    </div>
+  </section>
+
+  <!-- 3 STEPS -->
+  <section class="steps wrap">
+    <div class="steps-grid">
+      <div class="step rise">
+        <div class="n">01</div>
+        <h3>Block the impulse</h3>
+        <p>Centsaura hard-blocks the shopping apps and sites that drain you.</p>
+      </div>
+      <div class="step rise" style="transition-delay: 0.1s">
+        <div class="n">02</div>
+        <h3>Confront the cost</h3>
+        <p>A custom screen shows what the purchase costs you, right in the moment.</p>
+      </div>
+      <div class="step rise" style="transition-delay: 0.2s">
+        <div class="n">03</div>
+        <h3>Change the habit</h3>
+        <p>Streaks, levels, and a 30 day challenge turn a hard week into a routine.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="features wrap">
+    <div class="sec-head rise">
+      <div class="kicker">What Centsaura does</div>
+      <h2>Built to break the reach, not just the app.</h2>
+    </div>
+    <div class="feat-grid">
+      <div class="feat rise">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M7 7l10 10"/></svg></div>
+        <h3>Block what drains you</h3>
+        <p>Centsaura hard-blocks shopping apps and sites by app, by category, or by single website.</p>
+      </div>
+      <div class="feat rise" style="transition-delay: 0.08s">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <h3>See the real cost</h3>
+        <p>Open a blocked app and Centsaura shows what the purchase costs you, right then. No gray wall.</p>
+      </div>
+      <div class="feat rise">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <h3>Name the reason</h3>
+        <p>Before you continue, Centsaura makes you say why you reached for it.</p>
+      </div>
+      <div class="feat rise" style="transition-delay: 0.08s">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 9l6-5 6 5M8 20h8"/></svg></div>
+        <h3>Earn your bypass</h3>
+        <p>Push through anyway and Centsaura starts an escalating pushup challenge. The camera counts every rep.</p>
+      </div>
+      <div class="feat rise">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg></div>
+        <h3>Watch your triggers</h3>
+        <p>Insight charts show your top triggers, when they hit hardest, and your trend over time.</p>
+      </div>
+      <div class="feat rise" style="transition-delay: 0.08s">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg></div>
+        <h3>Build the streak</h3>
+        <p>Streaks, an evolving level system, and a 30 day challenge make the change stick.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREE BAND -->
+  <section class="wrap">
+    <div class="freeband rise">
+      <h2>Completely <span class="em">free</span>. No ads.</h2>
+      <p>No subscription, no upsell, no tracking for sale. Centsaura runs on your device, your data stays with you, and it stays free.</p>
+    </div>
+  </section>
+
+  <!-- SIGNUP -->
+  <section class="signup wrap" id="join">
+    <div class="sec-head rise">
+      <div class="kicker">Early access</div>
+      <h2>Get in before launch.</h2>
+    </div>
+
+    <div class="form-card rise">
+      <form id="form" novalidate>
+        <div class="field">
+          <input type="email" id="email" placeholder="you@email.com" autocomplete="email" required />
+        </div>
+
+        <div class="seg-label">What pulls you in most?</div>
+        <div class="chips" id="chips">
+          <button type="button" class="chip" data-seg="Online shopping">Online shopping</button>
+          <button type="button" class="chip" data-seg="Food delivery">Food delivery</button>
+          <button type="button" class="chip" data-seg="Doom-scrolling">Doom-scrolling</button>
+          <button type="button" class="chip" data-seg="All of it">All of it</button>
+        </div>
+
+        <label class="beta">
+          <input type="checkbox" id="beta" />
+          <span class="box"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>
+          <span>I want to beta test</span>
+        </label>
+
+        <button type="submit" class="btn submit" id="submit">Join the waitlist</button>
+      </form>
+      <div class="status" id="status"></div>
+
+      <div class="success" id="success">
+        <div class="ring"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div>
+        <h3>You are on the list.</h3>
+        <p>Watch your inbox. We open access in waves.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="fbrand">Centsaura</div>
+  <p style="margin-top:8px">On device. Private. <span class="free">Free, with no ads.</span></p>
+</footer>
+
+<!-- Supabase JS client (anon public key only) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ---- Fill these two in. Use the ANON / PUBLIC key only, never a secret key. ----
+  const SUPABASE_URL = "SUPABASE_URL";
+  const SUPABASE_ANON_KEY = "SUPABASE_ANON_KEY";
+
+  // Shown only if the count function cannot be reached (for example before the
+  // keys above are filled in). Never read from the email rows.
+  const FALLBACK_COUNT = 0;
+
+  // Build the client only once real credentials are in place, so the page still
+  // renders cleanly with the placeholders above.
+  let sb = null;
+  if (window.supabase && typeof SUPABASE_URL === "string" && SUPABASE_URL.startsWith("http")) {
+    try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- scroll reveal ---------- */
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
+  }, { threshold: 0.14 });
+  document.querySelectorAll(".rise").forEach((el) => io.observe(el));
+
+  /* ---------- animated count up ---------- */
+  function animateCount(target) {
+    const el = $("countNum");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || target <= 0) { el.textContent = Math.max(0, target).toLocaleString(); return; }
+    const dur = 1400;
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = Math.round(eased * target).toLocaleString();
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  async function loadCount() {
+    let n = FALLBACK_COUNT;
+    if (sb) {
+      // Count-safe read: this RPC returns ONLY a number. The anon role has no
+      // SELECT on the waitlist table, so the email rows are never exposed.
+      const { data, error } = await sb.rpc("waitlist_count");
+      if (!error && typeof data === "number") n = data;
+    }
+    animateCount(n);
+  }
+
+  /* ---------- segment chips (single select) ---------- */
+  let segment = null;
+  $("chips").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    const already = chip.classList.contains("on");
+    document.querySelectorAll(".chip").forEach((c) => c.classList.remove("on"));
+    if (!already) { chip.classList.add("on"); segment = chip.dataset.seg; }
+    else { segment = null; }
+  });
+
+  /* ---------- form ---------- */
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+  function setStatus(msg, kind) {
+    const s = $("status");
+    s.textContent = msg || "";
+    s.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function showSuccess() {
+    $("form").style.display = "none";
+    setStatus("", "");
+    $("success").classList.add("show");
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("email").value.trim();
+    if (!validEmail(email)) { setStatus("Enter a valid email.", "err"); return; }
+    if (!sb) { setStatus("Signup opens shortly. Check back soon.", "err"); return; }
+
+    const btn = $("submit");
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = "Joining...";
+    setStatus("", "");
+
+    const payload = { email, segment: segment, wants_beta: $("beta").checked };
+    const { error } = await sb.from("waitlist").insert(payload);
+
+    btn.disabled = false;
+    btn.textContent = label;
+
+    // Duplicate email (unique violation) counts as a win, not an error.
+    if (error && error.code !== "23505") {
+      setStatus("Something went wrong. Try again in a moment.", "err");
+      return;
+    }
+    showSuccess();
+    loadCount();
+  });
+
+  loadCount();
+</script>
+</body>
+</html>
