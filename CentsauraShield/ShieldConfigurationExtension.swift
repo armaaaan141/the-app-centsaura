@@ -89,18 +89,25 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     }
 
     // MARK: - Icon
+    //
+    // MEMORY: a shield UI extension has a hard ~30–50 MB jetsam ceiling. Loading
+    // a bundled PNG here is fatal — `UIImage(named:)` decodes to an uncompressed
+    // W×H×4 bitmap (a 2K asset ≈ 16 MB), which tipped the process over
+    // `per-process-limit` and got it killed before it could render, so iOS fell
+    // back to the default gray shield every time. We therefore draw a tiny 48pt
+    // glyph at render time (≈ 48×48×scale×4 ≈ a few hundred KB) and ship NO image
+    // asset in this target.
 
-    private func brandIcon() -> UIImage? {
-        UIImage(named: "CentsauraShieldIcon") ?? drawnFallbackIcon()
-    }
-
-    private func drawnFallbackIcon() -> UIImage {
-        let size = CGSize(width: 72, height: 72)
-        return UIGraphicsImageRenderer(size: size).image { _ in
+    private func brandIcon() -> UIImage {
+        let size = CGSize(width: 48, height: 48)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2          // cap scale so the bitmap can't balloon on 3x devices
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
             coral.setFill()
             UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 40, weight: .black),
+                .font: UIFont.systemFont(ofSize: 27, weight: .black),
                 .foregroundColor: UIColor.white
             ]
             let str = NSAttributedString(string: "C", attributes: attrs)

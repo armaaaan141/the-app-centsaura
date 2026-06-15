@@ -24,7 +24,8 @@ enum CostReceiptKeys {
     static let counts         = "cr_counts"           // [tokenKey: [yyyy-MM-dd: Int]]
     static let lastShown      = "cr_last_shown"       // [tokenKey: epochSeconds]
     static let pendingEvents  = "cr_pending_events"   // [CostEvent] — sync queue, drained to Supabase
-    static let eventHistory   = "cr_event_history"    // [CostEvent] — durable on-device log, NEVER cleared by sync
+    static let eventHistory   = "cr_event_history"    // [CostEvent] — durable on-device log, NEVER cleared by sync (MAIN APP ONLY — never read/written by an extension)
+    static let monthUnlocks   = "cr_month_unlocks"    // [tokenKey: [yyyy-MM: Int]] — tiny per-app unlock tally the shield reads cheaply
     static let activeToken    = "cr_active_token"     // Data (serialized ApplicationToken)
     static let reflectionPending = "cr_reflection_pending" // Bool
     static let unlockUntil    = "cr_unlock_until"     // Date
@@ -230,10 +231,12 @@ struct CostReceiptStore {
     }
 
     // ── Event log (append-only) ──────────────────────────────────
-    /// Append a cost event. Never skip this — it is the V4 training flywheel.
-    /// Writes to TWO logs: the `pendingEvents` sync queue (drained to Supabase
-    /// then cleared) AND the durable on-device `eventHistory` (never cleared by
-    /// sync — it powers budget-remaining and the on-device weekly report).
+    /// Append a cost event to the small, capped `pendingEvents` sync queue.
+    ///
+    /// MEMORY: this is called from the shield ACTION extension too, so it must
+    /// stay cheap — it only ever touches the ≤500-element pending queue. The
+    /// heavy durable `eventHistory` is written ONLY by the main app (see
+    /// `archivePendingToHistory`), never from an extension.
     func appendEvent(_ event: CostEvent) {
         var queue = pendingEvents()
         queue.append(event)
@@ -241,7 +244,6 @@ struct CostReceiptStore {
         if let data = try? JSONEncoder().encode(queue) {
             defaults.set(data, forKey: CostReceiptKeys.pendingEvents)
         }
-        appendToHistory(event)
     }
 
     func pendingEvents() -> [CostEvent] {
@@ -257,10 +259,21 @@ struct CostReceiptStore {
         }
     }
 
-    // ── Durable on-device history (powers budget-remaining + weekly report) ──
-    private func appendToHistory(_ event: CostEvent) {
+    // ── Durable on-device history (MAIN APP ONLY) ────────────────
+    // Decoding the whole history (up to ~2000 events) is far too heavy for a
+    // memory-limited shield extension, so it is confined to the main app, which
+    // archives drained pending events into it during foreground reconciliation.
+
+    /// Archive a batch of events into the durable history (dedup by id). Also
+    /// bumps the compact monthly-unlock tally so the shield never has to scan
+    /// the full history to compute remaining budget. MAIN APP ONLY.
+    func archivePendingToHistory(_ events: [CostEvent]) {
+        guard !events.isEmpty else { return }
         var hist = allEvents()
-        hist.append(event)
+        let known = Set(hist.map(\.id))
+        let fresh = events.filter { !known.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        hist.append(contentsOf: fresh)
         // Keep ~26 weeks so the rolling 12-week report window always has source
         // data, with a hard cap as a safety valve.
         let cutoff = Date().addingTimeInterval(-26 * 7 * 24 * 3600)
@@ -269,10 +282,13 @@ struct CostReceiptStore {
         if let data = try? JSONEncoder().encode(hist) {
             defaults.set(data, forKey: CostReceiptKeys.eventHistory)
         }
+        for e in fresh where e.outcome == CostOutcome.proceeded.rawValue {
+            bumpMonthlyUnlock(tokenKey: e.tokenKey, at: e.occurredAt)
+        }
     }
 
     /// Every resolved bypass attempt ever recorded (within the retention window),
-    /// across all blocked apps. On-device only.
+    /// across all blocked apps. On-device only. MAIN APP ONLY (heavy decode).
     func allEvents() -> [CostEvent] {
         guard let data = defaults.data(forKey: CostReceiptKeys.eventHistory),
               let events = try? JSONDecoder().decode([CostEvent].self, from: data)
@@ -294,21 +310,52 @@ struct CostReceiptStore {
         return b
     }
 
+    private static let monthKeyFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar.current
+        f.dateFormat = "yyyy-MM"
+        return f
+    }()
+
     /// Granted unlocks (outcome == proceeded) for this token in the current
-    /// calendar month. We can't observe real purchase amounts, so each
-    /// indulgence is valued at one full budget — opening it spends the allowance.
+    /// calendar month, read from the COMPACT `cr_month_unlocks` tally — cheap
+    /// enough for the shield extension (no full-history decode). We can't observe
+    /// real purchase amounts, so each indulgence is valued at one full budget.
     func unlocksThisMonth(forKey key: String, now: Date = Date()) -> Int {
-        let cal = Calendar.current
-        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: now)) else { return 0 }
-        return allEvents().filter {
-            $0.tokenKey == key
-            && $0.outcome == CostOutcome.proceeded.rawValue
-            && $0.occurredAt >= monthStart
-        }.count
+        let monthKey = Self.monthKeyFormatter.string(from: now)
+        return allMonthUnlocks()[key]?[monthKey] ?? 0
+    }
+
+    /// Increment the compact monthly-unlock tally. Call once per granted unlock,
+    /// from the main app. Keeps only the current + previous month.
+    func bumpMonthlyUnlock(tokenKey key: String, at date: Date = Date()) {
+        let monthKey = Self.monthKeyFormatter.string(from: date)
+        var all = allMonthUnlocks()
+        var perMonth = all[key] ?? [:]
+        perMonth[monthKey, default: 0] += 1
+        // Prune to current + previous month so the map stays tiny.
+        let valid = Set([
+            Self.monthKeyFormatter.string(from: date),
+            Self.monthKeyFormatter.string(from: Calendar.current.date(byAdding: .month, value: -1, to: date) ?? date)
+        ])
+        perMonth = perMonth.filter { valid.contains($0.key) }
+        all[key] = perMonth
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: CostReceiptKeys.monthUnlocks)
+        }
+    }
+
+    private func allMonthUnlocks() -> [String: [String: Int]] {
+        guard let data = defaults.data(forKey: CostReceiptKeys.monthUnlocks),
+              let map = try? JSONDecoder().decode([String: [String: Int]].self, from: data)
+        else { return [:] }
+        return map
     }
 
     /// (budget, remaining) for this calendar month, or nil if no budget is set
     /// for the app — callers fall back to the standard receipt in that case.
+    /// Reads only tiny dictionaries, so it is safe inside the shield extension.
     func budgetRemainingThisMonth(forKey key: String, now: Date = Date()) -> (budget: Double, remaining: Double)? {
         guard let budget = monthlyBudget(forKey: key) else { return nil }
         let spent = Double(unlocksThisMonth(forKey: key, now: now)) * budget

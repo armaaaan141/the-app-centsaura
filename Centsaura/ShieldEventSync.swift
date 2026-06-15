@@ -108,6 +108,9 @@ final class ShieldEventSync: ObservableObject {
     func drainAndSyncCostEvents() {
         let pending = costStore.pendingEvents()
         if !pending.isEmpty {
+            // Archive into the durable on-device history HERE (main app only) —
+            // the shield/action extensions must never decode that large log.
+            costStore.archivePendingToHistory(pending)
             var queue = loadCodable([CostEvent].self, forKey: kCostUnsynced) ?? []
             let known = Set(queue.map(\.id))
             queue.append(contentsOf: pending.filter { !known.contains($0.id) })
