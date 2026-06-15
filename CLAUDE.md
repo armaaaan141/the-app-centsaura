@@ -1,84 +1,71 @@
-# Centsaura — Project Context
+# Centsaura - project rules for Claude Code
 
-SwiftUI iOS app that blocks impulse shopping apps via Screen Time API and enforces physical punishment challenges (push-ups, squats, etc.) when the user tries to bypass a block.
+Centsaura is an iOS impulse-spending intervention app (Swift/SwiftUI, FamilyControls /
+Screen Time, Supabase backend). All intended V1 features exist but were built
+incrementally and do not communicate well. The current work is a STRUCTURAL coherence
+pass: make existing features share one data model, hand off data cleanly, and enforce
+security boundaries. Do NOT add new features during this pass.
 
-## Architecture
+## Hard constraints (never violate)
 
-- **Main target**: `Centsaura/`
-- **Shield UI extension**: `CentsauraShield/` — custom UI shown when a blocked app is opened
-- **Shield action extension**: `CentsauraShieldAction/` — handles button taps on the shield screen
-- **Device activity monitor**: `CentsauraMonitor/` — re-applies blocks after app kill
+1. Shield extension (CentsauraShield.appex) has a ~50MB jetsam cap. It is killed if
+   exceeded. It MUST NOT touch cr_event_history or decode large images. It reads ONLY the
+   small capped pending queue + the compact cr_month_unlocks tally. The coral icon is
+   drawn at render time, never loaded as a large PNG. Always device-test shield changes;
+   the simulator does not enforce jetsam limits.
+2. No app identity ever leaves the device. Supabase sync carries only coarse source
+   (app / category / web), never blocked-app names. Two public tables only: challenges,
+   bypass_events, both RLS=true. delete_account() is SECURITY DEFINER.
+3. Custom input (text fields, dropdowns) is FORBIDDEN on the shield surface
+   (App Review 2.5.1). Impulse-reason capture lives ONLY in the in-app ReflectionGateView.
+4. Rep counting is native Apple Vision only (VNDetectHumanBodyPoseRequest +
+   AVCaptureSession, BodyPoseRepCounter + pure RepCountingEngine, hysteresis on joint
+   angles). Never reintroduce QuickPose or any external pose SDK. Pushups are the only
+   challenge type.
+5. Hourly wage and any "cost in work-hours" feature is fully removed from V1. Never ask
+   for a wage anywhere, never display work-hours, never store it. The Cost Receipt is
+   budget-only (budget remaining this month) with a count-based fallback.
+6. No em-dashes anywhere, in code, comments, or user-facing copy.
 
-## Key Files
+## Canonical data model
 
-| File | Purpose |
-|------|---------|
-| `Centsaura/CentsauraGradients.swift` | Full design system v2 — color tokens, gradients, view modifiers, `CentsauraStatCard` |
-| `Centsaura/RepCountingEngine.swift` | Pure rep-counting logic — `PoseGeometry.jointAngle`, hysteresis `RepStateMachine` (UP→DESCENDING→DOWN→ASCENDING→UP). Unit-tested via `CentsauraTests/` |
-| `Centsaura/ShieldEventSync.swift` | Drains `pending_shield_events` from the App Group, keeps local history, syncs to Supabase `bypass_events` table (upsert on `client_event_id`) |
-| `Centsaura/ChallengeManager.swift` | All app state — streak, XP, aura, vault items, journal, notifications |
-| `Centsaura/BlockingManager.swift` | FamilyControls auth + `ManagedSettingsStore` shield application |
-| `Centsaura/NotificationCoordinator.swift` | App entry point (`CentsauraApp`) + notification delegate |
-| `Centsaura/ContentView.swift` | Root router: Consent → Onboarding → MainTab |
-| `Centsaura/MainTabView.swift` | 4-tab nav with custom floating tab bar |
-| `Centsaura/DailyMessage.swift` | DashboardView + NotificationInboxView |
-| `Centsaura/UnlockView.swift` | Punishment challenge screen |
-| `Centsaura/OnboardingView.swift` | 12-page onboarding flow |
-| `Centsaura/SplashView.swift` | Cinematic intro animation |
-| `Centsaura/VaultView.swift` | 48-hour impulse vault |
-| `Centsaura/JournalView.swift` | Mood/temptation journal |
-| `Centsaura/SettingsView.swift` | Settings + emergency pause + dev testing |
-| `Centsaura/Day31TransitionView.swift` | Post-challenge decision screen |
-| `CentsauraShield/ShieldConfigurationExtension.swift` | Custom shield UI (coral brand, dynamic copy) |
-| `CentsauraShieldAction/ShieldActionExtension.swift` | Shield button handler + punishment notification |
-| `CentsauraMonitor/DeviceActivityMonitorExtension.swift` | Re-applies block on schedule |
+- Bypass REASON: ImpulseReason is the single reason enum
+  (Bored, Stressed, Sale/FOMO, Saw an ad, Treating myself, Habit, Other). The pushup
+  reward-audit flow writes an ImpulseReason the Insight report can read.
+- EMOTION: EmotionTag is the single emotion enum. BypassEmotion and journal moods fold
+  into it.
+- BypassNeed is retired (redundant). BypassEmotion, BypassNeed, BypassAuditEntry, and
+  CopingChoice are retired with a decode-safe migration for stored entries.
+- End state: each bypass moment records one ImpulseReason + optionally one EmotionTag,
+  nothing else. No third taxonomy survives.
 
-## Design System v2
+## Ownership of state
 
-- **Background**: `#000000` (OLED black)
-- **Card**: `#111111`, Elevated: `#191919`, Divider: `#252525`
-- **Coral** (primary): `#E8604A`, Deep: `#B03020`
-- **Gold** (XP/milestones): `#FFB800`, Deep: `#CC8800`
-- **Text**: Primary `#F0EBE8`, Secondary `#857D7A`
-- **Buttons**: `cornerRadius(16)` — rounded rect, NOT pill
-- **Modifiers**: `.centsauraCard()`, `.coralGlow()`, `.goldGlow()`, `.primaryButtonStyle()`, `.ghostButtonStyle()`, `.goldButtonStyle()`
+- ChallengeManager is the single source of truth: streak (current/longest), clean days,
+  XP / Aura level, saved-amount, grace day, weekly reset, day-rollover. Nothing else holds
+  duplicate state. State changes go through ChallengeManager, not scattered @State.
 
-## App Group
+## Build check
 
-All targets share `group.serenity.centsaura` via `UserDefaults(suiteName:)`.
+Build with FILTERED output only (raw xcodebuild logs are huge):
 
-Key shared defaults:
-- `punishment_pending` — Bool, set by shield extension when blocked app is opened
-- `punishment_deadline` — Date, 3 hours from first bypass attempt
-- `activity_selection` — Encoded `FamilyActivitySelection`
-- `weekly_unlock_count` — Int, bypass attempts this week
-- `user_goal` — String, user's stated savings goal
-- `pending_shield_events` — `[[String: Any]]`, bypass events written by extensions; drained by `ShieldEventSync` on foreground. PRIVACY: contains NO app/domain name — only that a bypass happened + coarse source. Blocked-app identity is Screen Time data and never leaves the device.
-- `has_seen_intro` — Bool, cinematic splash plays once then is skipped
-- `shield_event_history` / `unsynced_shield_events` — JSON `[ShieldEvent]`, local log + Supabase retry queue
+    xcodebuild build -scheme Centsaura -destination 'generic/platform=iOS Simulator' 2>&1 \
+      | grep -E 'error:|warning:|BUILD (SUCCEEDED|FAILED)'
 
-## Bundle IDs
+Run after each change stage. The rep-engine CLI test stays untouched.
 
-- Main app: `serenity.Centsaura`
-- Shield: `serenity.Centsaura.shield`
-- ShieldAction: `serenity.Centsaura.shieldaction`
-- Monitor: `serenity.Centsaura.monitor`
+## Token / context discipline
 
-## Entitlements (all targets)
+- Prefer grep + narrow line-range reads over reading whole files. The heavyweights
+  (ChallengeManager.swift ~1200 lines, UnlockView.swift ~1700, OnboardingView.swift ~1400)
+  should be read only in the relevant region around the target symbol, not in full, unless
+  a full read is truly needed.
+- Stay within the current query's file scope. Do not read files outside the active query.
+- Use the filtered build command above; do not dump full build logs into context.
 
-- `com.apple.developer.family-controls`
-- `com.apple.security.application-groups: group.serenity.centsaura`
+## How to work this pass
 
-## Deep Link
-
-`centsaura://punishment` → opens `UnlockView` punishment sheet
-
-## Notes
-
-- FamilyControls requires a real device — simulator won't work
-- `ShieldConfigurationDataSource` methods use `Application`, `ActivityCategory`, `WebDomain` and must use `override`
-- `ShieldActionDelegate` methods use the TOKEN types (`ApplicationToken`, `ActivityCategoryToken`, `WebDomainToken`) and must use `override` — non-override methods with `Application`/`WebDomain` params compile but are never called (this bug silently killed the whole bypass flow once)
-- Shield extensions' `NSExtensionPointIdentifier` must be exactly `com.apple.ManagedSettingsUI.shield-configuration-service` (CentsauraShield) and `com.apple.ManagedSettingsUI.shield-action-service` (CentsauraShieldAction). Wrong/invented identifiers make iOS silently never load the extension — builds + embeds fine, heartbeat (`shield_ext_run_count`) never increments, no logs under process `CentsauraShield`, default gray shield shows, and App Store Connect rejects the build. Diagnose via Settings → Dev Testing "Shield extension runs" counter or Console.app filtered on process `CentsauraShield`.
-- `GENERATE_INFOPLIST_FILE = NO` for all targets — manual Info.plist files used
-- Main target builds with `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + `MemberImportVisibility` — new files using Supabase need an explicit `import Supabase`
-- Rep-engine tests: `swiftc -o /tmp/reptest Centsaura/RepCountingEngine.swift CentsauraTests/RepCountingEngineCLITests.swift && /tmp/reptest`
+- One query at a time, build between each. Do not batch multiple subsystems into one run.
+- Each query ends by listing every file changed.
+- At session start, read this file and PROGRESS.md before doing anything.
+- At session end, update PROGRESS.md with what was completed.
