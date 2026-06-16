@@ -53,21 +53,26 @@ session, and at least once every 5 queries. Build (filtered) between every query
 
 ## Current status
 
-Queries 1-3 complete and building green (xcodebuild iOS Simulator). B3 from Query 8 also
-done. Shield appex 652K, no Assets.car (jetsam invariant holds).
+QUERIES 1-5 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
+652K, no Assets.car (jetsam invariant holds). Latest commit at this update: dd82f8d (Q5).
+NEXT: QUERY 6 (replace Journal + Vault with the Swift Charts Insight tab; drop Vault
+entirely; tear down Journal + its transitional helpers moodScore/recentMoodAverage/
+avgTemptationThisWeek).
 
-Q2 remainder closed: supabase-setup.md now flags cost_events as DEPRECATED / droppable
-server-side (DROP statement documented, not executed).
+Done-state recap:
+- Q1 wage removal; Q2 stop CostEvent sync (+ supabase-setup.md flags cost_events droppable);
+  Q3 taxonomy on ImpulseReason + EmotionTag (Journal migrated, Option A); Q4 auth into
+  onboarding; Q5 UnlockView collapse to 4 phases pushups-only + retirements (CopingChoice,
+  BypassCopingChoice, BypassAuditEntry and friends now fully removed); B3 Monitor coarse
+  source.
+- The waitlist landing page (index.html + waitlist-setup.sql) shipped live on Netlify,
+  separate from the V1 coherence pass.
 
-Q3 retirement sequencing: BypassEmotion + BypassNeed already deleted. CopingChoice and
-BypassAuditEntry are ONLY used by the reward-audit + coping gates inside UnlockView, which
-Query 5 deletes. Retiring them now would mean doing Query 5's surgery twice, so they are
-folded into Query 5 (retire with decode-safe migration when their call sites are removed).
+Off the main pass but still open later: pre-existing em-dashes in user-facing copy/comments
+across the codebase; the two parallel event logs (ShieldEvent vs on-device CostEvent);
+AppMeta.weeklyBudget key still holds a monthly value.
 
-Q4 done and green. PAUSED mid-investigation of QUERY 5 (no code changed yet, tree clean
-and green at Q4 commit f7b6ea1). Resume notes below.
-
-## QUERY 5 FINAL DESIGN (HIG pass done; decisions locked; implement next)
+## QUERY 5 DESIGN (AS IMPLEMENTED in dd82f8d; kept as the record)
 
 Founder decisions: 1a (single non-physical fallback, Accessibility-Mode-ONLY, no menu,
 default funnel stays the pure 4-phase pushup flow) + 2a (keep savings amount logging).
