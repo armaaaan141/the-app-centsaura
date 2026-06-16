@@ -4,12 +4,14 @@ import Foundation
 
 // MARK: - ShieldActionExtension  (CentsauraShieldAction target)
 //
-// Handles taps on the shield. Per 2.5.1 it may only respond .defer/.close/.none
-// — it cannot launch the app or present UI. So:
+// Handles taps on the shield. Per 2.5.1 it may only respond .defer/.close/.none,
+// it cannot launch the app or present UI. So:
 //   • Primary "Tell me why"  → arm the in-app reflection gate (write intent +
 //     active token to the App Group, post a Darwin nudge, schedule a deep-link
 //     notification), then .close.
-//   • Secondary "Not now"    → log outcome=stayedBlocked and .close (stays blocked).
+//   • There is no secondary button (the user can already leave by exiting the
+//     blocked app). .secondaryButtonPressed is handled defensively below in
+//     case a future config ever re-adds one; it cannot fire today.
 //
 // IMPORTANT: this extension does NOT increment the shield counter — that is
 // owned solely by ShieldConfigurationExtension. Here we only READ the count to
@@ -79,7 +81,7 @@ class ShieldActionExtension: ShieldActionDelegate {
             scheduleReflectNotification()
 
         case .secondaryButtonPressed:
-            // "Not now": terminal outcome - the user chose to stay blocked.
+            // Defensive only; no secondary button is configured today.
             let count = store.counts(forKey: tokenKey).today
             store.appendEvent(CostEvent(
                 id: UUID().uuidString,

@@ -83,8 +83,7 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             title: ShieldConfiguration.Label(text: "Before you do.", color: textPrimary),
             subtitle: ShieldConfiguration.Label(text: subtitle, color: textSecondary),
             primaryButtonLabel: ShieldConfiguration.Label(text: "Tell me why", color: .white),
-            primaryButtonBackgroundColor: coral,
-            secondaryButtonLabel: ShieldConfiguration.Label(text: "Not now", color: textSecondary)
+            primaryButtonBackgroundColor: coral
         )
     }
 

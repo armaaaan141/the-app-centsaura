@@ -27,6 +27,7 @@ None - all 8 queries + B3 complete.
 | Item | Status |
 |------|--------|
 | Waitlist landing page (index.html) + count-safe Supabase SQL | DONE. Live on Netlify (deluxe-valkyrie-c8b258.netlify.app), keys wired, signup + email-read boundary verified. |
+| Shield "Tell me why" return-to-app bug + "Not now" button removal | DONE (build green). See below. |
 
 ## Known debt to revisit (outside the original 8)
 
@@ -37,3 +38,37 @@ None - all 8 queries + B3 complete.
 - UnlockView never clears `cr_active_token` / `cr_active_source` on its own (only ReflectionGateView
   does); pre-existing asymmetry, not a correctness bug today but worth tidying if a third reader
   of those keys is ever added.
+
+## Shield "Tell me why" + button removal (post-Q8)
+
+User report: tapping "Tell me why" doesn't reliably bring the user back into the app, and the
+copy should ask "what happened, why did you do this" more directly.
+
+Root cause: a `ShieldActionDelegate` can never launch its host app (hard iOS sandboxing rule,
+not a bug we can route around). The only paths back are (1) the user manually reopening
+Centsaura, which `scenePhase == .active` already catches reliably (NotificationCoordinator.swift),
+or (2) tapping the scheduled "Open Centsaura and tell yourself why" notification. Path 2 only
+exists if notification permission was ever granted, and the only place that permission was
+requested was a silent ad-hoc call in `NotificationCoordinator.swift`'s `.onAppear` with the
+result discarded, never surfaced during onboarding. For most users that dialog likely never
+fired somewhere they noticed, so they had no obvious way back beyond manually reopening the app.
+
+Fixed: onboarding's Screen Time permission page (OnboardingView.swift page 4 / case 4) now also
+requests notification permission in the same flow (both the main button and the "Try Again"
+alert path), with copy telling the user to expect two system dialogs. The existing silent
+request in NotificationCoordinator.swift is left in place as a harmless fallback for
+already-onboarded installs.
+
+Copy fixed: ReflectionGateView header now reads "What happened?" / "You just tried to open
+something blocked. Tell yourself why before you decide." and the text field asks "Why did you
+do this?" instead of the forward-looking "Why do you need this right now?".
+
+Removed: the "Not now" secondary button on the shield (CentsauraShield/ShieldConfigurationExtension.swift)
+since the user can already leave by exiting the blocked app. `ShieldConfiguration.secondaryButtonLabel`
+is optional (confirmed against the ManagedSettingsUI swiftinterface) so omitting it removes the
+button entirely. `.secondaryButtonPressed` handling in ShieldActionExtension.swift is left in
+place but is now unreachable (no UI can trigger it); removing the case would produce a compiler
+exhaustiveness warning for no benefit, so it stays as a defensive no-op.
+
+Build green (iOS Simulator). Not yet device-tested (per CLAUDE.md, shield/notification behavior
+must be verified on a real device, not the simulator).

@@ -83,10 +83,10 @@ struct ReflectionGateView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Before you open it")
+            Text("What happened?")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
                 .foregroundColor(.centsauraTextPrimary)
-            Text("Ten seconds of honesty. Then you decide.")
+            Text("You just tried to open something blocked. Tell yourself why before you decide.")
                 .font(.system(size: 15, design: .rounded))
                 .foregroundColor(.centsauraTextSecondary)
         }
@@ -153,16 +153,16 @@ struct ReflectionGateView: View {
 
     private var reflectionField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Why do you need this right now?")
+            Text("Why did you do this?")
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                 .foregroundColor(.centsauraTextPrimary)
-            Text("No judgment — just say it to yourself.")
+            Text("No judgment, just say it to yourself.")
                 .font(.system(size: 13, design: .rounded))
                 .foregroundColor(.centsauraTextSecondary)
 
             ZStack(alignment: .topLeading) {
                 if reflection.isEmpty {
-                    Text("Be honest. What's pulling you here?")
+                    Text("Be honest. What happened right before this?")
                         .font(.system(size: 15, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary.opacity(0.6))
                         .padding(.horizontal, 14)

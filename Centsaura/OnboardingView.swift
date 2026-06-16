@@ -1,5 +1,6 @@
 import SwiftUI
 import FamilyControls
+import UserNotifications
 
 struct OnboardingView: View {
     @EnvironmentObject var challenge: ChallengeManager
@@ -152,6 +153,8 @@ struct OnboardingView: View {
                 isRequestingAuth = true
                 Task {
                     await blocking.requestAuthorization()
+                    _ = try? await UNUserNotificationCenter.current()
+                        .requestAuthorization(options: [.alert, .sound, .badge])
                     try? await Task.sleep(nanoseconds: 500_000_000)
                     await MainActor.run {
                         isRequestingAuth = false
@@ -193,6 +196,8 @@ struct OnboardingView: View {
                     isRequestingAuth = true
                     Task {
                         await blocking.requestAuthorization()
+                        _ = try? await UNUserNotificationCenter.current()
+                            .requestAuthorization(options: [.alert, .sound, .badge])
                         try? await Task.sleep(nanoseconds: 500_000_000)
                         await MainActor.run {
                             isRequestingAuth = false
@@ -782,7 +787,7 @@ struct OnboardingView: View {
                     .foregroundColor(.centsauraCoral)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
-                Text("A system dialog will appear. Tap \"Continue\" then \"Allow\" to grant access.")
+                Text("Two system dialogs will appear: Screen Time access, then notifications, so we can bring you back in when you tap a blocked app's shield. Tap \"Allow\" on both.")
                     .font(.system(size: 12, design: .rounded).italic())
                     .foregroundColor(.centsauraTextSecondary.opacity(0.6))
                     .multilineTextAlignment(.center)
