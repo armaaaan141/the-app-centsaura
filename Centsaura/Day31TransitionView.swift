@@ -54,15 +54,13 @@ struct Day31TransitionView: View {
                             .padding(.horizontal, 4)
 
                         VStack(spacing: 0) {
-                            recapRow(label: "Total clean days",      value: "\(challenge.totalDaysCompleted)")
+                            recapRow(label: "Total clean days",   value: "\(challenge.totalDaysCompleted)")
                             Divider().background(Color.centsauraDivider)
-                            recapRow(label: "Longest streak",        value: "\(challenge.longestStreak) days")
+                            recapRow(label: "Longest streak",     value: "\(challenge.longestStreak) days")
                             Divider().background(Color.centsauraDivider)
-                            recapRow(label: "Bypass attempts",       value: "\(challenge.bypassCount)")
+                            recapRow(label: "Bypass attempts",    value: "\(challenge.bypassCount)")
                             Divider().background(Color.centsauraDivider)
-                            recapRow(label: "Aura level reached",    value: "Level \(challenge.auraLevel)")
-                            Divider().background(Color.centsauraDivider)
-                            recapRow(label: "Vault items dismissed", value: "\(challenge.vaultItems.filter { $0.decision == .dismissed }.count)")
+                            recapRow(label: "Aura level reached", value: "Level \(challenge.auraLevel)")
                         }
                         .background(Color.centsauraCardBg)
                         .cornerRadius(16)

@@ -13,14 +13,14 @@ the scannable summary. Latest pushed commit: 22fbc3c.
 | Q3 | Unify taxonomy | One reason enum (ImpulseReason) + one emotion enum (EmotionTag). BypassEmotion/BypassNeed retired; Journal mood migrated to EmotionTag. | 6d8e5cc |
 | Q4 | Auth into onboarding | Supabase auth + legal/13+ gate folded into onboarding before any personal data; name + goal sync to the user's row; pitch pages merged. | f7b6ea1 |
 | Q5 | Collapse UnlockView to 4 phases | Cost Receipt -> reflection -> escalating pushups -> savings. Pushups only. Accessibility Mode swaps only the pushup step for one typed commitment. Adversarial-review fixed a critical deadline/record race. | dd82f8d |
+| Q6 | Insight tab | InsightView (Swift Charts): 12-week trend, ranked impulse reasons, all-time stats, bypasses vs clean days, weekly report card. Vault + Journal deleted. ChallengeManager cleaned of all vault/journal state/helpers. 4 tabs -> 3. | (pending) |
 | B3 | Monitor coarse source | Monitor no longer leaks the raw event name as source (part of Q8, done early). | 6d8e5cc |
 
 ## Remaining
 
 | # | Query | What is left |
 |---|-------|--------------|
-| Q6 | Insight tab (NEXT) | Replace Journal AND Vault with one on-device Insight tab (Swift Charts): top impulse reasons, 12-week trend hero graph, peak hour, budget saved, bypasses vs clean days, shareable card. Drop Vault entirely; tear down Journal + its transitional helpers (moodScore, recentMoodAverage, avgTemptationThisWeek). |
-| Q7 | Settings cleanup | Reorganize Settings into collapsible DisclosureGroup sections (Blocking & Protection, Challenge, Your Data, About, Developer). No functionality removed. |
+| Q7 (NEXT) | Settings cleanup | Reorganize Settings into collapsible DisclosureGroup sections (Blocking & Protection, Challenge, Your Data, About, Developer). No functionality removed. |
 | Q8 | End-to-end verify | Trace the full chain (shield attempt -> ReflectionGate -> UnlockView -> ChallengeManager save -> Insight read), confirm timed-unlock re-block survives app kill, category-block warning, no app names sync, run /security-review on the boundary. B3 already done. |
 
 ## Side work (not part of the coherence pass)

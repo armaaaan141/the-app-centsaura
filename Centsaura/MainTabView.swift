@@ -15,7 +15,6 @@ struct MainTabView: View {
                 tabContent(for: 0)
                 tabContent(for: 1)
                 tabContent(for: 2)
-                tabContent(for: 3)
             }
 
             FloatingTabBar(selectedTab: $selectedTab, previousTab: $previousTab)
@@ -33,8 +32,7 @@ struct MainTabView: View {
             if loadedTabs.contains(index) {
                 switch index {
                 case 0: DashboardView().environmentObject(challenge)
-                case 1: VaultView().environmentObject(challenge)
-                case 2: JournalView().environmentObject(challenge)
+                case 1: InsightView().environmentObject(challenge)
                 default: SettingsView().environmentObject(challenge)
                 }
             }
@@ -56,10 +54,9 @@ private struct TabItem {
 }
 
 private let tabItems: [TabItem] = [
-    .init(icon: "chart.bar.fill",  label: "Dashboard", index: 0),
-    .init(icon: "archivebox.fill", label: "Vault",     index: 1),
-    .init(icon: "book.fill",       label: "Journal",   index: 2),
-    .init(icon: "gearshape.fill",  label: "Settings",  index: 3),
+    .init(icon: "chart.bar.fill",                    label: "Dashboard", index: 0),
+    .init(icon: "chart.line.uptrend.xyaxis",         label: "Insights",  index: 1),
+    .init(icon: "gearshape.fill",                    label: "Settings",  index: 2),
 ]
 
 private struct FloatingTabBar: View {

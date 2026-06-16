@@ -19,7 +19,6 @@ class ChallengeManager: ObservableObject {
     @Published var lastCheckedDate: Date? = nil
     @Published var bypassCount: Int = 0
     @Published var savedAmount: Double = 0
-    @Published var journalEntries: [JournalEntry] = []
     @Published var userGoal: String = ""
     @Published var userName: String = ""
 
@@ -80,12 +79,6 @@ class ChallengeManager: ObservableObject {
     @Published var emergencyPauseUsed: Bool = false
     @Published var emergencyPauseEnd: Date? = nil
 
-    // ── Bypass trigger journal ────────────────────────────────
-    @Published var bypassJournalEntries: [BypassJournalEntry] = []
-
-    // ── Vault items (48-hour locked) ──────────────────────────
-    @Published var vaultItems: [VaultItem] = []
-
     // ── Day 31 transition flag ────────────────────────────────
     @Published var day31Shown: Bool = false
 
@@ -108,7 +101,6 @@ class ChallengeManager: ObservableObject {
     private let kLastChecked      = "last_checked_date"
     private let kBypassCount      = "bypass_count"
     private let kSavedAmount      = "saved_amount"
-    private let kJournalEntries   = "journal_entries"
     private let kBaseReps         = "base_rep_count"
     private let kWeeklyUnlocks    = "weekly_unlock_count"
     private let kWeekStart        = "week_start_date"
@@ -121,8 +113,6 @@ class ChallengeManager: ObservableObject {
     private let kGraceDaysRemaining    = "grace_days_remaining"
     private let kEmergencyPauseUsed    = "emergency_pause_used"
     private let kEmergencyPauseEnd     = "emergency_pause_end"
-    private let kBypassJournalEntries  = "bypass_journal_entries"
-    private let kVaultItems            = "vault_items"
     private let kDay31Shown            = "day31_shown"
     private let kLastBypassDate        = "last_bypass_date"
     private let kWeeklyBypassAttempts  = "weekly_bypass_attempts"
@@ -269,60 +259,6 @@ class ChallengeManager: ObservableObject {
         return max(0, ((auraLevel - 9) * 1000 + 5000) - auraXP)
     }
 
-    // ── Computed: Journal Insights ────────────────────────────
-
-    // Maps a journal mood tag to its numeric score 1 to 5.
-    func moodScore(_ mood: EmotionTag) -> Int {
-        mood.score
-    }
-
-    // Average temptation level for the current calendar week
-    var avgTemptationThisWeek: Double {
-        let entries = journalEntries.filter {
-            Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .weekOfYear)
-        }
-        guard !entries.isEmpty else { return 0 }
-        return Double(entries.map(\.temptationLevel).reduce(0, +)) / Double(entries.count)
-    }
-
-    // Average mood score for the last 7 journal entries
-    var recentMoodAverage: Double {
-        let recent = Array(journalEntries.prefix(7))
-        guard !recent.isEmpty else { return 3 }
-        return Double(recent.map { moodScore($0.mood) }.reduce(0, +)) / Double(recent.count)
-    }
-
-    // Bypass journal entries created this calendar week
-    var bypassesThisWeek: Int {
-        bypassJournalEntries.filter {
-            Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .weekOfYear)
-        }.count
-    }
-
-    // Times user chose a coping action instead of taking the challenge
-
-    // Average temptation per weekday (index 0=Sun … 6=Sat) for last 30 entries
-    var temptationByWeekday: [Double] {
-        var totals = Array(repeating: 0, count: 7)
-        var counts = Array(repeating: 0, count: 7)
-        for entry in journalEntries.prefix(30) {
-            let weekday = Calendar.current.component(.weekday, from: entry.date) - 1
-            totals[weekday] += entry.temptationLevel
-            counts[weekday] += 1
-        }
-        return (0..<7).map { counts[$0] > 0 ? Double(totals[$0]) / Double(counts[$0]) : 0 }
-    }
-
-    // Weekday name of highest average temptation (requires ≥4 entries)
-    var hardestWeekdayName: String? {
-        guard journalEntries.count >= 4 else { return nil }
-        let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-        let byDay = temptationByWeekday
-        guard let maxVal = byDay.max(), maxVal > 0 else { return nil }
-        let idx = byDay.firstIndex(of: maxVal) ?? 0
-        return days[idx]
-    }
-
     var snarkMessage: String {
         switch currentStreak {
         case 0:       return "day 1 hits different. or so they say."
@@ -386,17 +322,6 @@ class ChallengeManager: ObservableObject {
         return max(end.timeIntervalSinceNow, 0)
     }
 
-    // ── Computed: Vault ───────────────────────────────────────
-
-    var vaultConversionRate: Double {
-        let decided = vaultItems.filter { $0.decision != nil }
-        guard !decided.isEmpty else { return 0 }
-        return Double(decided.filter { $0.decision == .bought }.count) / Double(decided.count)
-    }
-
-    var unlockedVaultItems: [VaultItem] { vaultItems.filter { $0.isUnlocked && $0.decision == nil } }
-    var lockedVaultItems: [VaultItem]   { vaultItems.filter { !$0.isUnlocked } }
-
     // ── Actions: Emergency Pause ──────────────────────────────
 
     func activateEmergencyPause() {
@@ -408,30 +333,6 @@ class ChallengeManager: ObservableObject {
 
     func clearEmergencyPause() {
         emergencyPauseEnd = nil
-        saveToDefaults()
-    }
-
-    // ── Actions: Bypass Journal ───────────────────────────────
-
-    func addBypassJournalEntry(response: String, challengeType: ChallengeType) {
-        bypassJournalEntries.insert(
-            BypassJournalEntry(date: Date(), response: response, challengeType: challengeType),
-            at: 0
-        )
-        saveToDefaults()
-    }
-
-    // ── Actions: Vault ────────────────────────────────────────
-
-    func addVaultItem(name: String, estimatedCost: Double = 0) {
-        vaultItems.insert(VaultItem(name: name, estimatedCost: estimatedCost, savedAt: Date()), at: 0)
-        saveToDefaults()
-    }
-
-    func recordVaultDecision(id: UUID, decision: VaultItem.VaultDecision, emotion: EmotionTag? = nil) {
-        guard let i = vaultItems.firstIndex(where: { $0.id == id }) else { return }
-        vaultItems[i].decision   = decision
-        vaultItems[i].emotionTag = emotion
         saveToDefaults()
     }
 
@@ -566,12 +467,6 @@ class ChallengeManager: ObservableObject {
         saveToDefaults()
     }
 
-    func addJournalEntry(mood: EmotionTag, temptationLevel: Int, note: String) {
-        let entry = JournalEntry(date: Date(), mood: mood, temptationLevel: temptationLevel, note: note)
-        journalEntries.insert(entry, at: 0)
-        saveToDefaults()
-    }
-
     func resetChallenge() {
         challengeActive = false
         challengeStartDate = nil
@@ -581,7 +476,6 @@ class ChallengeManager: ObservableObject {
         lastCheckedDate = nil
         bypassCount = 0
         savedAmount = 0
-        journalEntries = []
         weeklyUnlockCount    = 0
         hardBlockedUntil     = nil
         completionScreenSeen = false
@@ -589,8 +483,6 @@ class ChallengeManager: ObservableObject {
         graceDaysRemaining   = 1
         emergencyPauseUsed   = false
         emergencyPauseEnd    = nil
-        bypassJournalEntries = []
-        vaultItems           = []
         day31Shown           = false
         lastBypassDate       = nil
         weeklyBypassAttempts = 0
@@ -681,9 +573,6 @@ class ChallengeManager: ObservableObject {
         defaults.set(userGoal,               forKey: kUserGoal)
         defaults.set(userName,               forKey: kUserName)
         defaults.set(completionScreenSeen,   forKey: kCompletionScreenSeen)
-        if let data = try? JSONEncoder().encode(journalEntries) {
-            defaults.set(data, forKey: kJournalEntries)
-        }
         if let data = try? JSONEncoder().encode(appNotifications) {
             defaults.set(data, forKey: kAppNotifications)
         }
@@ -692,12 +581,6 @@ class ChallengeManager: ObservableObject {
         defaults.set(emergencyPauseUsed,  forKey: kEmergencyPauseUsed)
         defaults.set(emergencyPauseEnd,   forKey: kEmergencyPauseEnd)
         defaults.set(day31Shown,          forKey: kDay31Shown)
-        if let data = try? JSONEncoder().encode(bypassJournalEntries) {
-            defaults.set(data, forKey: kBypassJournalEntries)
-        }
-        if let data = try? JSONEncoder().encode(vaultItems) {
-            defaults.set(data, forKey: kVaultItems)
-        }
         defaults.set(lastBypassDate, forKey: kLastBypassDate)
         defaults.set(weeklyBypassAttempts, forKey: kWeeklyBypassAttempts)
         if let data = try? JSONEncoder().encode(bypassTimestamps) {
@@ -763,21 +646,9 @@ class ChallengeManager: ObservableObject {
 
     // Slow path — JSON array decodes. Deferred to after first render via DispatchQueue.main.async.
     private func decodeStoredArrays() {
-        if let data = defaults.data(forKey: kJournalEntries),
-           let entries = try? JSONDecoder().decode([JournalEntry].self, from: data) {
-            journalEntries = entries
-        }
         if let data = defaults.data(forKey: kAppNotifications),
            let notifications = try? JSONDecoder().decode([AppNotification].self, from: data) {
             appNotifications = notifications
-        }
-        if let data = defaults.data(forKey: kBypassJournalEntries),
-           let entries = try? JSONDecoder().decode([BypassJournalEntry].self, from: data) {
-            bypassJournalEntries = entries
-        }
-        if let data = defaults.data(forKey: kVaultItems),
-           let items = try? JSONDecoder().decode([VaultItem].self, from: data) {
-            vaultItems = items
         }
         if let data = defaults.data(forKey: kBypassLog),
            let timestamps = try? JSONDecoder().decode([Date].self, from: data) {
@@ -816,7 +687,6 @@ class ChallengeManager: ObservableObject {
         lastCheckedDate = nil
         bypassCount = 0
         savedAmount = 0
-        journalEntries = []
         userGoal = ""
         userName = ""
         weeklyUnlockCount = 0
@@ -826,8 +696,6 @@ class ChallengeManager: ObservableObject {
         graceDaysRemaining = 1
         emergencyPauseUsed = false
         emergencyPauseEnd = nil
-        bypassJournalEntries = []
-        vaultItems = []
         day31Shown = false
         lastBypassDate = nil
         weeklyBypassAttempts = 0
@@ -956,63 +824,6 @@ struct AppNotification: Identifiable, Codable {
         case punishment
         case devMessage
         case achievement
-    }
-}
-
-// MARK: - Journal Entry Model
-struct JournalEntry: Codable, Identifiable {
-    var id = UUID()
-    let date: Date
-    let mood: EmotionTag        // was a free emoji String; unified onto EmotionTag
-    let temptationLevel: Int
-    let note: String
-
-    init(id: UUID = UUID(), date: Date, mood: EmotionTag, temptationLevel: Int, note: String) {
-        self.id = id
-        self.date = date
-        self.mood = mood
-        self.temptationLevel = temptationLevel
-        self.note = note
-    }
-
-    enum CodingKeys: String, CodingKey { case id, date, mood, temptationLevel, note }
-
-    // Legacy-tolerant: old entries stored `mood` as a raw emoji string.
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
-        date = (try? c.decode(Date.self, forKey: .date)) ?? Date()
-        let rawMood = (try? c.decode(String.self, forKey: .mood)) ?? ""
-        mood = EmotionTag.legacy(rawMood) ?? .neutral
-        temptationLevel = (try? c.decode(Int.self, forKey: .temptationLevel)) ?? 0
-        note = (try? c.decode(String.self, forKey: .note)) ?? ""
-    }
-}
-
-// MARK: - Bypass Journal Entry Model
-struct BypassJournalEntry: Identifiable, Codable {
-    var id = UUID()
-    let date: Date
-    let response: String
-    let challengeType: ChallengeType
-}
-
-// MARK: - Vault Item Model
-struct VaultItem: Identifiable, Codable {
-    var id = UUID()
-    let name: String
-    let estimatedCost: Double
-    let savedAt: Date
-    var decision: VaultDecision? = nil
-    var emotionTag: EmotionTag? = nil
-
-    var unlockDate: Date { savedAt.addingTimeInterval(48 * 3600) }
-    var isUnlocked: Bool { Date() >= unlockDate }
-    var timeUntilUnlock: TimeInterval { max(unlockDate.timeIntervalSinceNow, 0) }
-
-    enum VaultDecision: String, Codable {
-        case bought
-        case dismissed
     }
 }
 

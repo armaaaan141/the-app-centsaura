@@ -43,9 +43,16 @@ session, and at least once every 5 queries. Build (filtered) between every query
                   guarded, so a cleared deadline can no longer flip to "expired" after a real
                   win and a swipe-away cannot skip the record; interactiveDismissDisabled on
                   the punishment sheets.
-- [ ] QUERY 6   - Replace Journal AND Vault with the Insight tab (Swift Charts, coral /
-                  warm-black, hero trend graph + ranked reason breakdown). Drop Vault
-                  entirely. Tear down Journal + transitional helpers here. Build after.
+- [x] QUERY 6   - DONE (build green). InsightView.swift created: 12-week trend bar chart
+                  (Swift Charts), all-time stats (budget saved, peak hour), ranked impulse-
+                  reason breakdown with proportion bars, bypasses vs clean days, WeeklyReport
+                  feed card + sheet. Tab bar: 4 tabs -> 3 (Dashboard, Insights, Settings).
+                  VaultView.swift + JournalView.swift DELETED. ChallengeManager: JournalEntry,
+                  BypassJournalEntry, VaultItem structs + all vault/journal @Published vars,
+                  keys, actions, computed helpers (moodScore, recentMoodAverage,
+                  avgTemptationThisWeek, temptationByWeekday, hardestWeekdayName,
+                  vaultConversionRate, unlockedVaultItems, lockedVaultItems) removed.
+                  Day31TransitionView: vault-items recap row replaced with 4-row stat table.
 - [ ] QUERY 7   - Settings cleanup into DisclosureGroup sections. Build after.
 - [~] QUERY 8   - Verify handoffs + boundaries end to end. B3 (Monitor source -> coarse
                   value) DONE EARLY. Still pending: full end-to-end boundary verify +
@@ -53,11 +60,9 @@ session, and at least once every 5 queries. Build (filtered) between every query
 
 ## Current status
 
-QUERIES 1-5 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
-652K, no Assets.car (jetsam invariant holds). Latest commit at this update: dd82f8d (Q5).
-NEXT: QUERY 6 (replace Journal + Vault with the Swift Charts Insight tab; drop Vault
-entirely; tear down Journal + its transitional helpers moodScore/recentMoodAverage/
-avgTemptationThisWeek).
+QUERIES 1-6 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
+unchanged (no extension changes in Q6). Latest commit at this update: (Q6 commit pending).
+NEXT: QUERY 7 (Settings cleanup into DisclosureGroup sections).
 
 Done-state recap:
 - Q1 wage removal; Q2 stop CostEvent sync (+ supabase-setup.md flags cost_events droppable);
