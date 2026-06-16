@@ -132,7 +132,6 @@ struct JournalInsightsView: View {
                             label: "avg\ntemptation"
                         )
                         insightStat(value: "\(challenge.bypassesThisWeek)", label: "bypasses\nthis week")
-                        insightStat(value: "\(challenge.copingWinsCount)", label: "coping\nwins")
                     }
                     .padding(.horizontal, 20)
 

@@ -83,13 +83,6 @@ class ChallengeManager: ObservableObject {
     // ── Bypass trigger journal ────────────────────────────────
     @Published var bypassJournalEntries: [BypassJournalEntry] = []
 
-    // ── Coping choices selected during bypass flow ────────────
-    @Published var bypassCopingChoices: [BypassCopingChoice] = []
-
-    // ── Reward audit entries (emotion + need per bypass) ──────
-    @Published var bypassAuditEntries: [BypassAuditEntry] = []
-    @Published var lastBypassEmotion: EmotionTag? = nil
-
     // ── Vault items (48-hour locked) ──────────────────────────
     @Published var vaultItems: [VaultItem] = []
 
@@ -134,8 +127,6 @@ class ChallengeManager: ObservableObject {
     private let kLastBypassDate        = "last_bypass_date"
     private let kWeeklyBypassAttempts  = "weekly_bypass_attempts"
     private let kBypassLog             = "bypass_log"
-    private let kBypassCopingChoices   = "bypass_coping_choices"
-    private let kBypassAuditEntries    = "bypass_audit_entries"
 
     init() {
         loadPrimitivesFromDefaults()
@@ -309,7 +300,6 @@ class ChallengeManager: ObservableObject {
     }
 
     // Times user chose a coping action instead of taking the challenge
-    var copingWinsCount: Int { bypassCopingChoices.count }
 
     // Average temptation per weekday (index 0=Sun … 6=Sat) for last 30 entries
     var temptationByWeekday: [Double] {
@@ -448,11 +438,10 @@ class ChallengeManager: ObservableObject {
     // ── Random Challenge ──────────────────────────────────────
 
     func pickRandomChallenge() {
-        if accessibilityMode {
-            currentChallengeType = [.typing, .unscramble, .wallSit].randomElement() ?? .typing
-        } else {
-            currentChallengeType = ChallengeType.allCases.randomElement() ?? .pushups
-        }
+        // V1: push-ups are the only challenge type. The Accessibility Mode fallback
+        // (type a commitment) is handled in UnlockView, not by swapping the
+        // challenge type here.
+        currentChallengeType = .pushups
     }
 
     // ── Actions: Goal ─────────────────────────────────────────
@@ -493,7 +482,7 @@ class ChallengeManager: ObservableObject {
     }
 
     /// Escalation path from the reflection gate: the user chose push-ups instead
-    /// of writing. Arm the existing QuickPose challenge (UnlockView reads these).
+    /// of writing. Arm the push-up challenge (UnlockView reads these).
     func triggerPunishment() {
         currentChallengeType = .pushups
         defaults.set(true, forKey: "punishment_pending")
@@ -714,12 +703,6 @@ class ChallengeManager: ObservableObject {
         if let data = try? JSONEncoder().encode(bypassTimestamps) {
             defaults.set(data, forKey: kBypassLog)
         }
-        if let data = try? JSONEncoder().encode(bypassCopingChoices) {
-            defaults.set(data, forKey: kBypassCopingChoices)
-        }
-        if let data = try? JSONEncoder().encode(bypassAuditEntries) {
-            defaults.set(data, forKey: kBypassAuditEntries)
-        }
         publishShieldHandoffState()
     }
 
@@ -800,39 +783,6 @@ class ChallengeManager: ObservableObject {
            let timestamps = try? JSONDecoder().decode([Date].self, from: data) {
             bypassTimestamps = timestamps
         }
-        if let data = defaults.data(forKey: kBypassCopingChoices),
-           let choices = try? JSONDecoder().decode([BypassCopingChoice].self, from: data) {
-            bypassCopingChoices = choices
-        }
-        if let data = defaults.data(forKey: kBypassAuditEntries),
-           let entries = try? JSONDecoder().decode([BypassAuditEntry].self, from: data) {
-            bypassAuditEntries = entries
-        }
-    }
-
-    func recordBypassAudit(emotion: EmotionTag) {
-        lastBypassEmotion = emotion
-        bypassAuditEntries.insert(
-            BypassAuditEntry(date: Date(), emotion: emotion, challengeType: currentChallengeType),
-            at: 0
-        )
-        saveToDefaults()
-    }
-
-    // Personalized typing phrase based on the last audit emotion
-    var personalizedTypingPhrase: String {
-        guard let emotion = lastBypassEmotion else {
-            return "I don't need this. I already have enough. This happens over and over again."
-        }
-        return "I feel \(emotion.label.lowercased()) right now. Buying something will not fix that. This happens over and over again."
-    }
-
-    // Most common emotion when bypassing (for insights)
-    var mostCommonBypassEmotion: EmotionTag? {
-        guard !bypassAuditEntries.isEmpty else { return nil }
-        var counts: [EmotionTag: Int] = [:]
-        for entry in bypassAuditEntries { counts[entry.emotion, default: 0] += 1 }
-        return counts.max(by: { $0.value < $1.value })?.key
     }
 
     // Estimated weekly impulse spend (bypass count × avg saved amount per bypass)
@@ -840,11 +790,6 @@ class ChallengeManager: ObservableObject {
         guard weeklyUnlockCount > 0, savedAmount > 0 else { return 0 }
         let avgPerBypass = savedAmount / Double(max(bypassCount, 1))
         return Double(weeklyUnlockCount) * avgPerBypass
-    }
-
-    func recordBypassCopingChoice(_ choice: CopingChoice) {
-        bypassCopingChoices.insert(BypassCopingChoice(date: Date(), choice: choice), at: 0)
-        saveToDefaults()
     }
 
     func loadFromDefaults() {
@@ -882,8 +827,6 @@ class ChallengeManager: ObservableObject {
         emergencyPauseUsed = false
         emergencyPauseEnd = nil
         bypassJournalEntries = []
-        bypassCopingChoices = []
-        bypassAuditEntries = []
         vaultItems = []
         day31Shown = false
         lastBypassDate = nil
@@ -1052,78 +995,6 @@ struct BypassJournalEntry: Identifiable, Codable {
     let date: Date
     let response: String
     let challengeType: ChallengeType
-}
-
-// MARK: - Coping Choice
-enum CopingChoice: String, Codable, CaseIterable {
-    case takeWalk
-    case drinkWater
-    case textFriend
-    case breatheDeep
-
-    var label: String {
-        switch self {
-        case .takeWalk:   return "Go for a walk"
-        case .drinkWater: return "Drink some water"
-        case .textFriend: return "Text a friend"
-        case .breatheDeep: return "Do a breathing exercise"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .takeWalk:   return "figure.walk"
-        case .drinkWater: return "drop.fill"
-        case .textFriend: return "bubble.left.and.bubble.right.fill"
-        case .breatheDeep: return "lungs.fill"
-        }
-    }
-
-    var followUpMessage: String {
-        switch self {
-        case .takeWalk:   return "Get outside for 10 minutes. The urge usually passes."
-        case .drinkWater: return "Drink a full glass. Give it 5 minutes."
-        case .textFriend: return "Reach out. Saying it out loud often dissolves the urge."
-        case .breatheDeep: return "4 counts in, hold 4, out 4. Repeat 4 times."
-        }
-    }
-}
-
-struct BypassCopingChoice: Identifiable, Codable {
-    var id = UUID()
-    let date: Date
-    let choice: CopingChoice
-}
-
-// MARK: - Bypass Audit (Reward Identification)
-//
-// Captures the urge-state emotion at a bypass attempt, on the canonical
-// EmotionTag. The old BypassNeed axis was retired in the V1 coherence pass
-// (the one deliberately lossy step). Decoding tolerates legacy rows that still
-// carry a BypassEmotion rawValue and an ignored `need` key.
-struct BypassAuditEntry: Identifiable, Codable {
-    var id = UUID()
-    let date: Date
-    let emotion: EmotionTag
-    let challengeType: ChallengeType
-
-    init(id: UUID = UUID(), date: Date, emotion: EmotionTag, challengeType: ChallengeType) {
-        self.id = id
-        self.date = date
-        self.emotion = emotion
-        self.challengeType = challengeType
-    }
-
-    enum CodingKeys: String, CodingKey { case id, date, emotion, challengeType }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
-        date = (try? c.decode(Date.self, forKey: .date)) ?? Date()
-        let rawEmotion = (try? c.decode(String.self, forKey: .emotion)) ?? ""
-        emotion = EmotionTag.legacy(rawEmotion) ?? .neutral
-        challengeType = (try? c.decode(ChallengeType.self, forKey: .challengeType)) ?? .pushups
-    }
 }
 
 // MARK: - Vault Item Model

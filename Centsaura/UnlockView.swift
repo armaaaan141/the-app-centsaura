@@ -4,91 +4,81 @@ import Vision
 import UserNotifications
 
 // MARK: - Unlock View
-// Random challenge assigned each attempt — completing it is the PUNISHMENT, not a reward
+//
+// The bypass intervention funnel. V1 collapses this to exactly four phases,
+// push-ups only:
+//
+//   Cost Receipt  ->  Reflection  ->  Escalating push-ups  ->  Savings reveal
+//
+// Reflection ownership: when the user reaches UnlockView from the shield gate
+// (ReflectionGateView), reflection already happened, so the host presents
+// UnlockView(startAtChallenge: true) and we skip straight to the push-ups. A
+// direct / forced punishment (a usage-threshold breach) runs the full four
+// phases. Accessibility Mode swaps ONLY the push-up step for a single typed
+// commitment, with no second track.
+//
+// Native Vision rep counting (BodyPoseRepCounter + RepCountingEngine) is reused
+// verbatim. Push-ups are the only challenge type.
 
 struct UnlockView: View {
     @EnvironmentObject var challenge: ChallengeManager
     @Environment(\.dismiss) var dismiss
 
+    /// True when reflection already happened upstream (shield gate). Skips the
+    /// Cost Receipt + reflection phases so the reflection step never runs twice.
+    var startAtChallenge: Bool = false
+
+    @State private var phase: UnlockPhase = .costReceipt
+
+    // Reflection
+    @State private var reflectionText: String = ""
+    @State private var selectedReason: ImpulseReason? = nil
+    @FocusState private var reflectionFocused: Bool
+
+    // Accessibility fallback (single typed commitment, replaces push-ups only)
+    @State private var commitmentInput: String = ""
+    @FocusState private var commitmentFocused: Bool
+
+    // Push-ups (Vision body pose)
     @State private var poseCounter: BodyPoseRepCounter? = nil
     @State private var isCounterReady = false
     @State private var repCount: Int = 0
     @State private var repFeedback: String = "Get ready..."
     @State private var repIntensity: Double = 0.0
-    @State private var phase: UnlockPhase = .goalReminder
     @State private var countdown = 3
     @State private var countdownTimer: Timer? = nil
-
-    // Deadline countdown
-    @State private var deadlineTimeRemaining: TimeInterval = 0
-    @State private var deadlineTimer: Timer? = nil
-
-    // Wall sit
-    @State private var wallSitTimeRemaining: Int = 60
-    @State private var wallSitTimer: Timer? = nil
-
-    // Typing challenge
-    @State private var typedText: String = ""
-    @State private var lastKeystroke: Date = Date()
-    @State private var keystrokeDelay: Double = 0.35
-    @State private var isTypingLocked = false
-    @FocusState private var isTypingFocused: Bool
-    var targetPhrase: String { challenge.personalizedTypingPhrase }
-
-    // Unscramble
-    @State private var currentWord = MoneyWords.random()
-    @State private var unscrambleInput: String = ""
-    @State private var unscrambleWrong = false
-    @State private var unscrambleAttempts = 0
-
-    // Journal prompt
-    @State private var journalResponse: String = ""
-    @State private var selectedCopingChoice: CopingChoice? = nil
-
-    // Reward audit (urge-state emotion, unified on EmotionTag)
-    @State private var selectedBypassEmotion: EmotionTag? = nil
 
     // Savings reveal
     @State private var savingsRevealTimer: Timer? = nil
     @State private var loggedBypassAmount: Double? = nil
 
-    // Grace day + emotion tag
+    // Grace day
     @State private var usedGraceDay = false
-    @State private var selectedEmotion: EmotionTag? = nil
 
-    @State private var goalConfirmText: String = ""
-    @State private var goalConfirmFail: Bool = false
-    @State private var reflectionText: String = ""
+    // Deadline countdown
+    @State private var deadlineTimeRemaining: TimeInterval = 0
+    @State private var deadlineTimer: Timer? = nil
 
-    // Breathing
-    @State private var breathPhase: BreathPhase = .inhale
-    @State private var breathCount: Int = 0
-    @State private var breathProgress: Double = 0
-    @State private var breathTimer: Timer? = nil
-    @State private var breathSecondsLeft: Int = 4
+    // One-shot completion guard
+    @State private var didComplete = false
 
-    enum BreathPhase { case inhale, hold, exhale }
+    private let store = CostReceiptStore()
+    private let accessibilityPhrase = "I am choosing to stay on track."
 
     enum UnlockPhase {
-        case goalReminder
-        case goalConfirmation
-        case mandatoryReflection
-        case journalPrompt
-        case emotionalSupport
-        case rewardAuditEmotion
+        case costReceipt
+        case reflection
         case instructions
         case countdown
         case exercising
-        case wallSitting
-        case typing
-        case unscrambling
-        case breathing
+        case commitment        // Accessibility Mode fallback for the push-up step
+        case cameraDenied
         case punishmentComplete
         case savingsReveal
-        case emotionTagging
-        case hardBlocked
         case deadlineExpired
     }
+
+    // MARK: - Body
 
     var body: some View {
         ZStack {
@@ -98,32 +88,25 @@ struct UnlockView: View {
                 hardBlockedView
             } else {
                 switch phase {
-                case .goalReminder:        goalReminderView
-                case .goalConfirmation:    goalConfirmationView
-                case .mandatoryReflection: mandatoryReflectionView
-                case .journalPrompt:       journalPromptView
-                case .emotionalSupport:    emotionalSupportView
-                case .rewardAuditEmotion:  rewardAuditEmotionView
-                case .instructions:        instructionsView
-                case .countdown:           countdownView
-                case .exercising:          exercisingView
-                case .wallSitting:         wallSitView
-                case .typing:              typingView
-                case .unscrambling:        unscrambleView
-                case .breathing:           breathingView
-                case .punishmentComplete:  punishmentCompleteView
-                case .savingsReveal:       savingsRevealView
-                case .emotionTagging:      emotionTaggingView
-                case .hardBlocked:         hardBlockedView
-                case .deadlineExpired:     deadlineExpiredView
+                case .costReceipt:        costReceiptView
+                case .reflection:         reflectionView
+                case .instructions:       instructionsView
+                case .countdown:          countdownView
+                case .exercising:         exercisingView
+                case .commitment:         commitmentView
+                case .cameraDenied:       cameraDeniedView
+                case .punishmentComplete: punishmentCompleteView
+                case .savingsReveal:      savingsRevealView
+                case .deadlineExpired:    deadlineExpiredView
                 }
             }
 
-            // Countdown banner — shown on all phases except completion/expired
+            // Deadline banner on the funnel phases (not on terminal screens).
             if deadlineTimeRemaining > 0,
                phase != .punishmentComplete,
-               phase != .hardBlocked,
-               phase != .deadlineExpired {
+               phase != .savingsReveal,
+               phase != .deadlineExpired,
+               !challenge.isHardBlocked {
                 VStack {
                     deadlineBanner
                     Spacer()
@@ -132,64 +115,89 @@ struct UnlockView: View {
         }
         .onAppear {
             challenge.recordBypassAttempt()
-            let daily = challenge.dailyBypassCount
-            currentWord = MoneyWords.random()
             startDeadlineCountdown()
-            if daily == 2 {
-                withAnimation { phase = .goalConfirmation }
-            } else if daily >= 3 {
-                withAnimation { phase = .mandatoryReflection }
-            }
+            // Skip Cost Receipt + reflection when the shield gate already ran them.
+            phase = startAtChallenge ? .instructions : .costReceipt
         }
         .onDisappear {
             poseCounter?.stop()
             poseCounter = nil
             countdownTimer?.invalidate()
-            wallSitTimer?.invalidate()
-            breathTimer?.invalidate()
             deadlineTimer?.invalidate()
             savingsRevealTimer?.invalidate()
         }
     }
 
-    // MARK: - Goal Reminder Screen
-    var goalReminderView: some View {
-        VStack(spacing: 32) {
-            Spacer()
+    // MARK: - Step indicator (HIG: clear progress through the linear flow)
 
-            VStack(spacing: 12) {
-                Text("Your goal.")
-                    .font(.system(size: 22, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
+    private var stepNumber: Int {
+        switch phase {
+        case .costReceipt:                     return 1
+        case .reflection:                      return 2
+        case .instructions, .countdown,
+             .exercising, .commitment,
+             .cameraDenied:                    return 3
+        case .punishmentComplete, .savingsReveal: return 4
+        case .deadlineExpired:                 return 4
+        }
+    }
 
-                if challenge.userGoal.isEmpty {
-                    Text("oops! You didn't set a goal.\nGo back and set one.")
-                        .font(.system(size: 18, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .multilineTextAlignment(.center)
-                } else {
-                    Text("\"\(challenge.userGoal)\"")
-                        .font(.system(size: 24, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraTextPrimary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                }
+    private var stepIndicator: some View {
+        HStack(spacing: 7) {
+            ForEach(1...4, id: \.self) { i in
+                Capsule()
+                    .fill(i <= stepNumber ? Color.centsauraCoral : Color.centsauraDivider)
+                    .frame(width: i == stepNumber ? 22 : 7, height: 6)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: stepNumber)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 32)
-            .background(Color.centsauraCoral.opacity(0.08))
-            .cornerRadius(20)
-            .padding(.horizontal, 24)
+        }
+        .accessibilityLabel("Step \(stepNumber) of 4")
+        .padding(.top, 18)
+    }
 
-            Text("Keep this in mind as you continue.")
-                .font(.system(size: 16, design: .rounded))
-                .foregroundColor(.centsauraTextSecondary)
+    // MARK: - Phase 1: Cost Receipt
+
+    private var receipt: String {
+        let counts = store.counts(forKey: tokenKey)
+        return store.receiptText(forKey: tokenKey, todayCount: counts.today, weekCount: counts.week)
+    }
+
+    private var activeTokenData: Data? {
+        UserDefaults(suiteName: CostReceiptKeys.suite)?.data(forKey: CostReceiptKeys.activeToken)
+    }
+
+    private var tokenKey: String {
+        if let data = activeTokenData { return CostReceiptStore.tokenKey(fromData: data) }
+        return "unknown"
+    }
+
+    var costReceiptView: some View {
+        VStack(spacing: 24) {
+            stepIndicator
+            Spacer()
+
+            Image("CentsauraLogo")
+                .resizable().aspectRatio(contentMode: .fit)
+                .frame(width: 64, height: 64)
+
+            Text("Before you do.")
+                .font(.system(size: 30, weight: .black, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+
+            Text(receipt)
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(Color.centsauraCardElevated)
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.centsauraCoral.opacity(0.4), lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .padding(.horizontal, 24)
 
             Spacer()
 
-            Button {
-                withAnimation { phase = .journalPrompt }
-            } label: {
+            Button { withAnimation { phase = .reflection } } label: {
                 Text("Continue").primaryButtonStyle()
             }
             .padding(.horizontal, 24)
@@ -197,300 +205,174 @@ struct UnlockView: View {
         }
     }
 
-    // MARK: - Journal Prompt Screen
-    var journalPromptView: some View {
-        VStack(spacing: 28) {
-            Spacer()
+    // MARK: - Phase 2: Reflection (reason + written, fuzzy-matched, no AI)
 
-            VStack(spacing: 12) {
-                Text("Before we continue.")
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("What's happening right now that's making you want to open this app?")
-                    .font(.system(size: 16, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-
-            ZStack(alignment: .topLeading) {
-                if journalResponse.isEmpty {
-                    Text("e.g. bored, stressed, saw an ad...")
-                        .foregroundColor(.centsauraTextSecondary.opacity(0.5))
-                        .padding(.horizontal, 16).padding(.top, 16)
-                }
-                TextEditor(text: $journalResponse)
-                    .foregroundColor(.centsauraTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .padding(12)
-                    .frame(minHeight: 100, maxHeight: 140)
-            }
-            .font(.system(size: 15, design: .rounded))
-            .background(Color.centsauraCoral.opacity(0.06))
-            .cornerRadius(16)
-            .padding(.horizontal, 24)
-
-            Text("Your response is private. It helps you notice patterns over time.")
-                .font(.system(size: 12, design: .rounded).italic())
-                .foregroundColor(.centsauraTextSecondary.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-
-            Spacer()
-
-            Button {
-                withAnimation { phase = .emotionalSupport }
-            } label: {
-                Text(journalResponse.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip" : "Continue")
-                    .primaryButtonStyle()
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
-        }
+    private var trimmedReflection: String {
+        reflectionText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // MARK: - Emotional Support Screen
-    var emotionalSupportView: some View {
+    private var reflectionValid: Bool {
+        let t = trimmedReflection
+        guard t.count >= 15 else { return false }
+        return Set(t.filter { !$0.isWhitespace }).count > 1
+    }
+
+    var reflectionView: some View {
         ScrollView {
-            VStack(spacing: 28) {
-                Spacer().frame(height: 24)
+            VStack(alignment: .leading, spacing: 22) {
+                stepIndicator
+                    .frame(maxWidth: .infinity)
 
-                VStack(spacing: 10) {
-                    Text("Try this first.")
-                        .font(.system(size: 28, weight: .black, design: .rounded))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Why this, right now?")
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
                         .foregroundColor(.centsauraTextPrimary)
-                    Text("The urge usually passes in 10 minutes.\nOne of these might be all you need.")
-                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                    Text("Name it before you push through. Ten seconds of honesty.")
+                        .font(.system(size: 15, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
                 }
 
-                VStack(spacing: 12) {
-                    ForEach(CopingChoice.allCases, id: \.self) { choice in
-                        Button {
-                            selectedCopingChoice = choice
-                            challenge.recordBypassCopingChoice(choice)
-                            dismiss()
-                        } label: {
-                            HStack(spacing: 16) {
-                                Image(systemName: choice.icon)
-                                    .font(.system(size: 22))
-                                    .foregroundColor(.centsauraCoral)
-                                    .frame(width: 32)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(choice.label)
-                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                        .foregroundColor(.centsauraTextPrimary)
-                                    Text(choice.followUpMessage)
-                                        .font(.system(size: 12, design: .rounded))
-                                        .foregroundColor(.centsauraTextSecondary)
-                                        .multilineTextAlignment(.leading)
+                // Reason dropdown
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What's pulling you here?")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                    Menu {
+                        ForEach(ImpulseReason.allCases, id: \.self) { reason in
+                            Button {
+                                selectedReason = reason
+                            } label: {
+                                if selectedReason == reason {
+                                    Label(reason.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Text(reason.rawValue)
                                 }
-                                Spacer()
-                                Image(systemName: "arrow.right")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundColor(.centsauraTextSecondary)
                             }
-                            .padding(16)
-                            .background(Color.centsauraCardBg)
-                            .cornerRadius(16)
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.centsauraDivider, lineWidth: 1))
-                        }
-                    }
-                }
-                .padding(.horizontal, 24)
-
-                Button {
-                    withAnimation { phase = .rewardAuditEmotion }
-                } label: {
-                    Text("I'd rather take the challenge")
-                        .ghostButtonStyle()
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
-            }
-        }
-    }
-
-    // MARK: - Reward Audit: Emotion Screen
-    var rewardAuditEmotionView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-
-            VStack(spacing: 10) {
-                Text("What's really going on?")
-                    .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Be honest. This helps rewire the pattern.")
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(EmotionTag.allCases, id: \.self) { emotion in
-                    Button {
-                        withAnimation(.spring(response: 0.25)) { selectedBypassEmotion = emotion }
-                        challenge.recordBypassAudit(emotion: emotion)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            withAnimation { phase = .instructions }
                         }
                     } label: {
-                        VStack(spacing: 6) {
-                            Text(emotion.emoji)
-                                .font(.system(size: 30))
-                            Text(emotion.label)
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundColor(selectedBypassEmotion == emotion ? .centsauraCoral : .centsauraTextPrimary)
+                        HStack {
+                            Text(selectedReason?.rawValue ?? "Pick a reason")
+                                .font(.system(size: 15, weight: .medium, design: .rounded))
+                                .foregroundColor(selectedReason == nil ? .centsauraTextSecondary : .centsauraTextPrimary)
+                            Spacer()
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.centsauraTextSecondary)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(selectedBypassEmotion == emotion ? Color.centsauraCoral.opacity(0.12) : Color.centsauraCardBg)
-                        .cornerRadius(14)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(selectedBypassEmotion == emotion ? Color.centsauraCoral.opacity(0.5) : Color.centsauraDivider, lineWidth: 1.5)
-                        )
-                        .scaleEffect(selectedBypassEmotion == emotion ? 1.04 : 1.0)
+                        .padding(.horizontal, 14).padding(.vertical, 13)
+                        .background(Color.centsauraCardBg)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.centsauraDivider, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .accessibilityLabel("Pick the reason you reached for this")
+                }
+
+                // Written reflection
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Say it in your own words.")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                    ZStack(alignment: .topLeading) {
+                        if reflectionText.isEmpty {
+                            Text("Be honest. What is actually going on?")
+                                .font(.system(size: 15, design: .rounded))
+                                .foregroundColor(.centsauraTextSecondary.opacity(0.6))
+                                .padding(.horizontal, 14).padding(.vertical, 14)
+                        }
+                        TextEditor(text: $reflectionText)
+                            .focused($reflectionFocused)
+                            .font(.system(size: 15, design: .rounded))
+                            .foregroundColor(.centsauraTextPrimary)
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                            .frame(minHeight: 110)
+                            .accessibilityLabel("Write why you reached for this, at least fifteen characters")
+                    }
+                    .background(Color.centsauraCardBg)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.centsauraDivider, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                    if !trimmedReflection.isEmpty && !reflectionValid {
+                        Text("A few more words. Be real with yourself.")
+                            .font(.system(size: 12, design: .rounded))
+                            .foregroundColor(.centsauraCoral.opacity(0.9))
                     }
                 }
-            }
-            .padding(.horizontal, 24)
 
-            Spacer()
-        }
-    }
-
-    // MARK: - Goal Confirmation Screen (2nd daily bypass)
-    var goalConfirmationView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            VStack(spacing: 12) {
-                Image(systemName: "quote.opening")
-                    .font(.system(size: 36))
-                    .foregroundColor(.centsauraCoral)
-                Text("Type your goal.")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Second bypass today.\nType your goal exactly to continue.")
-                    .font(.system(size: 15, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            if !challenge.userGoal.isEmpty {
-                Text("\"\(challenge.userGoal)\"")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundColor(.centsauraCoral)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            ZStack(alignment: .topLeading) {
-                if goalConfirmText.isEmpty {
-                    Text("Type your goal here...")
-                        .foregroundColor(.centsauraTextSecondary.opacity(0.5))
-                        .padding(.horizontal, 16).padding(.top, 16)
+                Button {
+                    guard reflectionValid else { return }
+                    recordReflectionEvent()
+                    reflectionFocused = false
+                    withAnimation { phase = .instructions }
+                } label: {
+                    Text("Continue")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundColor(reflectionValid ? .white : .centsauraTextSecondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 16)
+                        .background(reflectionValid ? Color.centsauraCoral : Color.centsauraCardElevated)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
-                TextEditor(text: $goalConfirmText)
-                    .foregroundColor(.centsauraTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .padding(12)
-                    .frame(minHeight: 80, maxHeight: 120)
+                .disabled(!reflectionValid)
             }
-            .font(.system(size: 15, design: .rounded))
-            .background(Color.centsauraCoral.opacity(0.06))
-            .cornerRadius(16)
-            .padding(.horizontal, 24)
-            if goalConfirmFail {
-                Text("That doesn't match your goal. Try again.")
-                    .font(.system(size: 13, design: .rounded))
-                    .foregroundColor(.red)
-            }
-            Spacer()
-            Button {
-                let typed = goalConfirmText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                let saved = challenge.userGoal.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                if typed == saved {
-                    goalConfirmFail = false
-                    withAnimation { phase = .goalReminder }
-                } else {
-                    withAnimation { goalConfirmFail = true }
-                }
-            } label: {
-                Text("Confirm & Continue").primaryButtonStyle()
-            }
-            .padding(.horizontal, 24)
+            .padding(20)
             .padding(.bottom, 40)
         }
     }
 
-    // MARK: - Mandatory Reflection Screen (3rd+ daily bypass)
-    var mandatoryReflectionView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            VStack(spacing: 12) {
-                Image(systemName: "exclamationmark.bubble.fill")
-                    .font(.system(size: 36))
-                    .foregroundColor(.orange)
-                Text("Reflect first.")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Third bypass today.\nWrite at least 20 characters about why you're here again.")
-                    .font(.system(size: 15, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            ZStack(alignment: .topLeading) {
-                if reflectionText.isEmpty {
-                    Text("What's pulling you back? Be honest...")
-                        .foregroundColor(.centsauraTextSecondary.opacity(0.5))
-                        .padding(.horizontal, 16).padding(.top, 16)
-                }
-                TextEditor(text: $reflectionText)
-                    .foregroundColor(.centsauraTextPrimary)
-                    .scrollContentBackground(.hidden)
-                    .padding(12)
-                    .frame(minHeight: 120, maxHeight: 180)
-            }
-            .font(.system(size: 15, design: .rounded))
-            .background(Color.centsauraCoral.opacity(0.06))
-            .cornerRadius(16)
-            .padding(.horizontal, 24)
-            HStack {
-                Spacer()
-                Text("\(reflectionText.count) / 20 characters")
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundColor(reflectionText.count >= 20 ? .centsauraCoral : .centsauraTextSecondary)
-            }
-            .padding(.horizontal, 28)
-            Spacer()
-            Button {
-                withAnimation { phase = .goalReminder }
-            } label: {
-                Text("Continue to Challenge").primaryButtonStyle()
-                    .opacity(reflectionText.count >= 20 ? 1.0 : 0.4)
-            }
-            .disabled(reflectionText.count < 20)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
-        }
+    /// Writes the reflection CostEvent (on-device queue, archived by the main app).
+    /// Reason = the picked dropdown value, or the nearest ImpulseReason inferred
+    /// from the written text by pure string similarity (NO AI).
+    private func recordReflectionEvent() {
+        let reason = selectedReason ?? inferReason(from: trimmedReflection)
+        let count = store.counts(forKey: tokenKey).today
+        store.appendEvent(CostEvent(
+            id: UUID().uuidString,
+            occurredAt: Date(),
+            tokenKey: tokenKey,
+            shieldShownCount: count,
+            reflectionText: trimmedReflection.isEmpty ? nil : trimmedReflection,
+            outcome: CostOutcome.didPushups.rawValue,
+            unlockDurationGranted: 0,
+            reason: reason.rawValue
+        ))
+        ShieldEventSync.shared.archivePendingCostEvents()
     }
 
-    // MARK: - Instructions Screen
+    /// Nearest ImpulseReason by word-overlap similarity. Deterministic, on-device,
+    /// no model. Short keys match whole words (so "ad" does not match "had").
+    private func inferReason(from text: String) -> ImpulseReason {
+        let lower = text.lowercased()
+        let words = Set(lower.split { !$0.isLetter }.map(String.init))
+        func has(_ k: String) -> Bool { k.contains(" ") ? lower.contains(k) : words.contains(k) }
+        let table: [(ImpulseReason, [String])] = [
+            (.bored,        ["bored", "boredom", "restless", "nothing to do"]),
+            (.stressed,     ["stressed", "stress", "anxious", "anxiety", "overwhelmed", "worried", "upset"]),
+            (.saleFOMO,     ["sale", "deal", "discount", "fomo", "limited", "cheap", "missing out"]),
+            (.sawAnAd,      ["ad", "advert", "saw an ad", "instagram", "tiktok", "influencer", "promoted"]),
+            (.treatingSelf, ["treat", "deserve", "reward", "earned", "myself"]),
+            (.habit,        ["habit", "usually", "always", "routine", "automatic", "every time"])
+        ]
+        var best: (ImpulseReason, Int) = (.other, 0)
+        for (reason, keys) in table {
+            let score = keys.reduce(0) { $0 + (has($1) ? 1 : 0) }
+            if score > best.1 { best = (reason, score) }
+        }
+        return best.0
+    }
+
+    // MARK: - Phase 3: Instructions (push-ups)
+
     var instructionsView: some View {
         VStack(spacing: 24) {
+            stepIndicator
             Spacer()
 
             Image("CentsauraLogo")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
+                .resizable().aspectRatio(contentMode: .fit)
                 .frame(width: 70, height: 70)
 
             VStack(spacing: 8) {
-                Text("App Blocked.")
+                Text("Earn it back.")
                     .font(.system(size: 32, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
                 Text(challenge.unlockWarningMessage)
@@ -500,15 +382,12 @@ struct UnlockView: View {
                     .padding(.horizontal, 32)
             }
 
-            // Challenge badge
             HStack(spacing: 12) {
-                Image(systemName: challenge.weeklyUnlockCount == 0
-                      ? "lungs.fill"
-                      : challenge.currentChallengeType.icon)
+                Image(systemName: challenge.accessibilityMode ? "keyboard" : "figure.strengthtraining.traditional")
                     .font(.system(size: 24))
                     .foregroundColor(.centsauraCoral)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(challengeDescription)
+                    Text(challenge.accessibilityMode ? "Type a commitment" : "\(challenge.repsRequired) Push-Ups")
                         .font(.system(size: 18, weight: .black, design: .rounded))
                         .foregroundColor(.centsauraTextPrimary)
                     Text("Attempt \(challenge.weeklyUnlockCount + 1) this week")
@@ -519,10 +398,7 @@ struct UnlockView: View {
             .centsauraCard()
             .padding(.horizontal, 32)
 
-
-
-            // Camera tracking instruction for physical exercises
-            if challenge.weeklyUnlockCount > 0 && challenge.currentChallengeType.usesMotion {
+            if !challenge.accessibilityMode {
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "camera.fill").foregroundColor(.centsauraCoral)
@@ -530,7 +406,7 @@ struct UnlockView: View {
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
                             .foregroundColor(.centsauraTextPrimary)
                     }
-                    Text("Prop your phone sideways at body level so the camera can see your full body. The AI tracks your reps automatically.")
+                    Text("Prop your phone sideways at body level so the camera can see your full body. It counts your reps for you.")
                         .font(.system(size: 14, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
                         .multilineTextAlignment(.center)
@@ -545,8 +421,7 @@ struct UnlockView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
                     Text("One more attempt will block access for the rest of the day.")
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundColor(.orange)
+                        .font(.system(size: 13, design: .rounded)).foregroundColor(.orange)
                 }
                 .padding(.horizontal, 32)
             }
@@ -565,7 +440,7 @@ struct UnlockView: View {
             }
 
             Button { beginChallenge() } label: {
-                Text("Begin Challenge").primaryButtonStyle()
+                Text("Begin").primaryButtonStyle()
             }
             .padding(.horizontal, 24)
 
@@ -577,133 +452,66 @@ struct UnlockView: View {
         }
     }
 
-    // MARK: - Breathing Challenge
-    var breathingView: some View {
-        VStack(spacing: 32) {
-            Spacer()
+    private func beginChallenge() {
+        if challenge.accessibilityMode {
+            withAnimation { phase = .commitment }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { commitmentFocused = true }
+        } else {
+            requestCameraThenStart()
+        }
+    }
 
-            ZStack {
-                // Ambient pulsing glow behind the circle
-                Circle()
-                    .fill(Color.centsauraCoral.opacity(breathPhase == .inhale ? 0.22 : 0.08))
-                    .frame(width: 180, height: 180)
-                    .blur(radius: 28)
-                    .animation(.easeInOut(duration: 1), value: breathPhase == .inhale)
+    // MARK: - Camera permission (HIG: request at point of use, graceful denial)
 
-                // Outer track ring
-                Circle()
-                    .stroke(Color.centsauraCoral.opacity(0.18), lineWidth: 3)
-                    .frame(width: 240, height: 240)
-
-                // Expanding fill — grows on inhale, shrinks on exhale
-                Circle()
-                    .fill(Color.centsauraCoral.opacity(0.12))
-                    .frame(width: 240 * breathProgress, height: 240 * breathProgress)
-                    .animation(.linear(duration: 1), value: breathProgress)
-
-                // Inner coral glow pulse ring
-                Circle()
-                    .stroke(
-                        LinearGradient(
-                            colors: [Color.centsauraCoral.opacity(0.6), Color.centsauraCoral.opacity(0.2)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 2
-                    )
-                    .frame(width: 240 * max(breathProgress, 0.3), height: 240 * max(breathProgress, 0.3))
-                    .animation(.linear(duration: 1), value: breathProgress)
-
-                VStack(spacing: 4) {
-                    Text(breathPhaseLabel)
-                        .font(.system(size: 22, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraCoral)
-                    Text("\(breathSecondsLeft)")
-                        .font(.system(size: 56, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraTextPrimary)
+    private func requestCameraThenStart() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            startCountdown()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    if granted { startCountdown() }
+                    else { withAnimation { phase = .cameraDenied } }
                 }
             }
-            .coralGlow()
+        default:
+            withAnimation { phase = .cameraDenied }
+        }
+    }
 
-            VStack(spacing: 8) {
-                Text("Breathe.")
-                    .font(.system(size: 32, weight: .black, design: .rounded))
+    var cameraDeniedView: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "camera.metering.none")
+                .font(.system(size: 56)).foregroundColor(.centsauraCoral)
+            VStack(spacing: 10) {
+                Text("Camera is off.")
+                    .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
-                Text("Cycle \(breathCount + 1) of \(totalBreathCycles)")
-                    .font(.system(size: 14, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                Text("Take a moment before making a decision.\nA few seconds of intention can change the outcome.")
-                    .font(.system(size: 14, design: .rounded))
+                Text("The push-up counter needs the camera. Turn it on in Settings, or switch on Accessibility Mode for a typed alternative.")
+                    .font(.system(size: 15, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
-
             Spacer()
-        }
-        .onAppear { startBreathing() }
-    }
-
-    var breathPhaseLabel: String {
-        switch breathPhase {
-        case .inhale: return "Inhale"
-        case .hold:   return "Hold"
-        case .exhale: return "Exhale"
-        }
-    }
-
-    var totalBreathCycles: Int {
-        switch challenge.weeklyUnlockCount {
-        case 0:     return 1
-        case 1...2: return 2
-        default:    return 3
-        }
-    }
-
-    func startBreathing() {
-        breathPhase = .inhale
-        breathSecondsLeft = 4
-        breathProgress = 0
-        breathCount = 0
-        runBreathCycle()
-    }
-
-    func runBreathCycle() {
-        let phases: [(BreathPhase, Int, Double)] = [
-            (.inhale, 4, 1.0),
-            (.hold,   4, 1.0),
-            (.exhale, 4, 0.0)
-        ]
-        var phaseIndex = 0
-
-        func nextPhase() {
-            if phaseIndex >= phases.count {
-                breathCount += 1
-                if breathCount >= totalBreathCycles {
-                    withAnimation { phase = .punishmentComplete }
-                    return
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
                 }
-                phaseIndex = 0
+            } label: {
+                Text("Open Settings").primaryButtonStyle()
             }
-            let (bp, seconds, progress) = phases[phaseIndex]
-            breathPhase = bp
-            breathSecondsLeft = seconds
-            breathProgress = progress
-            phaseIndex += 1
-            var remaining = seconds
-            breathTimer?.invalidate()
-            breathTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
-                remaining -= 1
-                breathSecondsLeft = remaining
-                if remaining <= 0 {
-                    timer.invalidate()
-                    nextPhase()
-                }
+            .padding(.horizontal, 24)
+            Button { dismiss() } label: {
+                Text("Go Back").ghostButtonStyle()
             }
+            .padding(.horizontal, 24).padding(.bottom, 40)
         }
-        nextPhase()
     }
 
     // MARK: - Countdown
+
     var countdownView: some View {
         VStack(spacing: 24) {
             Spacer()
@@ -719,7 +527,21 @@ struct UnlockView: View {
         }
     }
 
-    // MARK: - Exercising (Vision body pose rep detection)
+    func startCountdown() {
+        phase = .countdown
+        countdown = 3
+        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { timer in
+            if countdown > 0 {
+                countdown -= 1
+            } else {
+                timer.invalidate()
+                withAnimation { phase = .exercising }
+            }
+        }
+    }
+
+    // MARK: - Exercising (Vision body pose rep detection), preserved verbatim
+
     var exercisingView: some View {
         ZStack(alignment: .top) {
             if isCounterReady, let counter = poseCounter {
@@ -735,25 +557,21 @@ struct UnlockView: View {
                         .font(.system(size: 80, weight: .black, design: .rounded))
                         .foregroundColor(.centsauraCoral)
                         .shadow(color: .black.opacity(0.6), radius: 6)
-                    Text("of \(challenge.repsRequired) \(challenge.currentChallengeType.displayName.uppercased())")
+                    Text("of \(challenge.repsRequired) PUSH-UPS")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                         .shadow(color: .black.opacity(0.7), radius: 2)
                         .kerning(2)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 24).padding(.vertical, 14)
                 .background(.black.opacity(0.45))
                 .cornerRadius(16)
                 .padding(.top, 60)
 
-                // Live depth bar — fills as the user descends so they can
-                // self-correct range of motion in real time
                 VStack(spacing: 4) {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(Color.white.opacity(0.18))
+                            RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.18))
                             RoundedRectangle(cornerRadius: 4)
                                 .fill(repIntensity >= 0.98 ? Color.centsauraGold : Color.centsauraCoral)
                                 .frame(width: geo.size.width * repIntensity)
@@ -763,11 +581,9 @@ struct UnlockView: View {
                     .frame(height: 8)
                     Text("DEPTH")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.6))
-                        .kerning(2)
+                        .foregroundColor(.white.opacity(0.6)).kerning(2)
                 }
-                .padding(.horizontal, 60)
-                .padding(.top, 14)
+                .padding(.horizontal, 60).padding(.top, 14)
 
                 Spacer()
 
@@ -778,209 +594,106 @@ struct UnlockView: View {
                         .multilineTextAlignment(.center)
                         .shadow(color: .black.opacity(0.7), radius: 2)
                     HStack(spacing: 6) {
-                        Image(systemName: "iphone.landscape")
-                            .font(.system(size: 12))
+                        Image(systemName: "iphone.landscape").font(.system(size: 12))
                         Text("Prop phone sideways at body level")
                             .font(.system(size: 13, design: .rounded))
                     }
                     .foregroundColor(.white.opacity(0.75))
                     .shadow(color: .black.opacity(0.5), radius: 2)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
+                .padding(.horizontal, 24).padding(.vertical, 16)
                 .background(.black.opacity(0.5))
                 .cornerRadius(16)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 50)
+                .padding(.horizontal, 20).padding(.bottom, 50)
             }
         }
         .onAppear { startPoseSession() }
         .onDisappear { poseCounter?.stop(); poseCounter = nil; isCounterReady = false }
     }
 
-    // MARK: - Wall Sit
-    var wallSitView: some View {
-        VStack(spacing: 32) {
+    func startPoseSession() {
+        repCount = 0
+        repFeedback = "Get in position..."
+        repIntensity = 0
+        let counter = BodyPoseRepCounter(
+            exercise: .pushups,
+            targetReps: challenge.repsRequired,
+            onUpdate: { count, feedback, depth in
+                self.repCount = count
+                self.repFeedback = feedback
+                self.repIntensity = depth
+            },
+            onComplete: {
+                markChallengeComplete()
+            }
+        )
+        poseCounter = counter
+        isCounterReady = true
+        counter.start()
+    }
+
+    // MARK: - Accessibility fallback (single typed commitment, replaces push-ups)
+
+    var commitmentView: some View {
+        VStack(spacing: 24) {
+            stepIndicator
             Spacer()
 
-            ZStack {
-                Circle()
-                    .stroke(Color.centsauraCoral.opacity(0.2), lineWidth: 12)
-                    .frame(width: 160, height: 160)
-                Circle()
-                    .trim(from: 0, to: CGFloat(wallSitTimeRemaining) / 60.0)
-                    .stroke(Color.centsauraCoral, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                    .frame(width: 160, height: 160)
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 1), value: wallSitTimeRemaining)
-                Text("\(wallSitTimeRemaining)")
-                    .font(.system(size: 52, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-            }
+            Image(systemName: "keyboard")
+                .font(.system(size: 48)).foregroundColor(.centsauraCoral)
 
-            VStack(spacing: 8) {
-                Text("Wall Sit.")
-                    .font(.system(size: 32, weight: .black, design: .rounded))
+            VStack(spacing: 10) {
+                Text("Type to continue.")
+                    .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
-                Text("Back against the wall. Thighs parallel to the floor.\nHold the position until the timer ends.")
+                Text("Type the line below, word for word.")
                     .font(.system(size: 15, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
             }
 
-            Spacer()
-        }
-    }
+            Text("\"\(accessibilityPhrase)\"")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundColor(.centsauraCoral)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
 
-    // MARK: - Typing Challenge
-    var typingView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-
-            VStack(spacing: 12) {
-                Text("Type this phrase.")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("\"\(targetPhrase)\"")
-                    .font(.system(size: 18, design: .rounded).italic())
-                    .foregroundColor(.centsauraCoral)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-
-            VStack(spacing: 8) {
-                Text(typedText.isEmpty ? "Start typing..." : typedText)
-                    .font(.system(size: 16, design: .rounded))
-                    .foregroundColor(typedText.isEmpty ? .centsauraTextSecondary : .centsauraTextPrimary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity, minHeight: 80)
-                    .background(Color.centsauraCoral.opacity(0.08))
-                    .cornerRadius(16)
-                    .padding(.horizontal, 24)
-
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 999)
-                            .fill(Color.white.opacity(0.1)).frame(height: 6)
-                        RoundedRectangle(cornerRadius: 999)
-                            .fill(Color.centsauraCoral)
-                            .frame(
-                                width: geo.size.width * CGFloat(typedText.count) / CGFloat(targetPhrase.count),
-                                height: 6
-                            )
+            TextField("Type here", text: $commitmentInput, axis: .vertical)
+                .focused($commitmentFocused)
+                .font(.system(size: 16, design: .rounded))
+                .foregroundColor(.centsauraTextPrimary)
+                .padding(14)
+                .background(Color.centsauraCardBg)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.centsauraDivider, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 24)
+                .onChange(of: commitmentInput) { _, newValue in
+                    if newValue.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(accessibilityPhrase) == .orderedSame {
+                        commitmentFocused = false
+                        markChallengeComplete()
                     }
                 }
-                .frame(height: 6).padding(.horizontal, 24)
-            }
-
-            if isTypingLocked {
-                Text("Slow down. Type at a deliberate pace.")
-                    .font(.system(size: 13, design: .rounded))
-                    .foregroundColor(.orange)
-            }
-
-            TextField("", text: $typedText)
-                .focused($isTypingFocused)
-                .opacity(0)
-                .frame(width: 1, height: 1)
-                .onChange(of: typedText) { _, newValue in
-                    handleTypingInput(newValue)
-                }
-
-            Button { isTypingFocused = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isTypingFocused ? "keyboard.fill" : "keyboard")
-                        .font(.system(size: 14))
-                    Text(isTypingFocused ? "Typing..." : "Tap to Type")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                }
-                .foregroundColor(.centsauraCoral)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 14)
-                .background(Color.centsauraCoral.opacity(isTypingFocused ? 0.18 : 0.12))
-                .cornerRadius(14)
-            }
-
-            Spacer()
-        }
-    }
-
-    // MARK: - Unscramble
-    var unscrambleView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-
-            VStack(spacing: 8) {
-                Text("Unscramble this word.")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("Hint: \(currentWord.hint)")
-                    .font(.system(size: 14, design: .rounded).italic())
-                    .foregroundColor(.centsauraTextSecondary)
-            }
-
-            Text(currentWord.scrambled)
-                .font(.system(size: 42, weight: .black, design: .rounded))
-                .foregroundColor(.centsauraCoral)
-                .tracking(8)
-                .coralGlow()
-
-            VStack(spacing: 8) {
-                ZStack {
-                    if unscrambleInput.isEmpty {
-                        Text("Your answer")
-                            .foregroundColor(.centsauraTextSecondary.opacity(0.35))
-                    }
-                    TextField("", text: $unscrambleInput)
-                        .multilineTextAlignment(.center)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                }
-                .font(.system(size: 24, weight: .bold, design: .rounded))
-                .padding()
-                .background(Color.centsauraCoral.opacity(0.08))
-                .cornerRadius(14)
-                .padding(.horizontal, 32)
-
-                if unscrambleWrong {
-                    Text("Incorrect. Try again. (\(unscrambleAttempts) attempts)")
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundColor(.red)
-                }
-            }
-
-            Button { checkUnscramble() } label: {
-                Text("Submit").primaryButtonStyle()
-            }
-            .padding(.horizontal, 24)
 
             Spacer()
         }
     }
 
     // MARK: - Punishment Complete
+
     var punishmentCompleteView: some View {
         VStack(spacing: 28) {
             Spacer()
 
             ZStack {
-                Circle()
-                    .fill(Color.centsauraCoral.opacity(0.12))
-                    .frame(width: 120, height: 120)
+                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 120, height: 120)
                 Image(systemName: "xmark.shield.fill")
-                    .font(.system(size: 64))
-                    .foregroundColor(.centsauraCoral)
-                    .coralGlow()
+                    .font(.system(size: 64)).foregroundColor(.centsauraCoral).coralGlow()
             }
 
             VStack(spacing: 12) {
                 Text("Still Blocked.")
                     .font(.system(size: 32, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
-                Text("You completed the challenge. The app remains blocked. That was always the outcome — and the point.")
+                Text("You completed the challenge. The app stays blocked. That was always the outcome, and the point.")
                     .font(.system(size: 16, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .multilineTextAlignment(.center)
@@ -1001,53 +714,15 @@ struct UnlockView: View {
                 .padding(.horizontal, 32)
             }
 
-            HStack(spacing: 16) {
-                VStack(spacing: 4) {
-                    Text("\(challenge.weeklyUnlockCount + 1)")
-                        .font(.system(size: 28, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraCoral)
-                    Text("attempts\nthis week")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-
-                VStack(spacing: 4) {
-                    Text(challenge.weeklyUnlockCount == 0
-                         ? "Breathing"
-                         : challenge.currentChallengeType.displayName)
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraCoral)
-                    Text("challenge\ncompleted")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .centsauraCard()
-            .padding(.horizontal, 32)
-
-            if challenge.nextAttemptTriggersHardBlock {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
-                    Text("One more attempt will block access for the rest of the day.")
-                        .font(.system(size: 13, design: .rounded)).foregroundColor(.orange)
-                }
-                .padding(.horizontal, 32)
-            }
-
-            // Grace day option
             if challenge.graceDaysRemaining > 0 {
                 Button {
                     usedGraceDay = true
+                    recordPunishmentOnce()
                     withAnimation { phase = .savingsReveal }
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "shield.fill")
-                            .font(.system(size: 14))
-                        Text("Use Grace Day — keep my streak (\(challenge.graceDaysRemaining) left)")
+                        Image(systemName: "shield.fill").font(.system(size: 14))
+                        Text("Use Grace Day, keep my streak (\(challenge.graceDaysRemaining) left)")
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
                     }
                     .foregroundColor(.centsauraCoral)
@@ -1059,35 +734,32 @@ struct UnlockView: View {
 
             Button {
                 usedGraceDay = false
+                recordPunishmentOnce()
                 withAnimation { phase = .savingsReveal }
             } label: {
                 Text("I Accept This").primaryButtonStyle()
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 24).padding(.bottom, 40)
         }
     }
 
-    // MARK: - Savings Reveal Screen
+    // MARK: - Phase 4: Savings Reveal (amount logging kept)
+
     var savingsRevealView: some View {
         VStack(spacing: 0) {
             Spacer()
 
-            // Header
             VStack(spacing: 12) {
                 ZStack {
-                    Circle()
-                        .fill(Color.centsauraGold.opacity(0.12))
-                        .frame(width: 100, height: 100)
-                    Text("💪")
-                        .font(.system(size: 52))
+                    Circle().fill(Color.centsauraGold.opacity(0.12)).frame(width: 100, height: 100)
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 46)).foregroundColor(.centsauraGold)
                 }
                 .goldGlow()
 
                 Text("You just resisted.")
                     .font(.system(size: 28, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
-
                 Text("That was the point.")
                     .font(.system(size: 15, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
@@ -1095,9 +767,7 @@ struct UnlockView: View {
 
             Spacer().frame(height: 32)
 
-            // Amount logging
             if let amount = loggedBypassAmount {
-                // Confirmation state
                 VStack(spacing: 8) {
                     Text(String(format: "+$%.0f logged", amount))
                         .font(.system(size: 40, weight: .black, design: .rounded))
@@ -1109,17 +779,15 @@ struct UnlockView: View {
                 }
                 .padding(.bottom, 16)
             } else {
-                // Input state
                 VStack(spacing: 14) {
                     Text("How much were you about to spend?")
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
                         .foregroundColor(.centsauraTextPrimary)
-                    Text("Optional — helps track what you've saved over the challenge.")
+                    Text("Optional. Helps track what you've saved over the challenge.")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
                         .multilineTextAlignment(.center)
 
-                    // Quick-tap amount grid
                     let amounts: [Double] = [10, 25, 50, 100, 200, 500]
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                         ForEach(amounts, id: \.self) { amt in
@@ -1128,15 +796,14 @@ struct UnlockView: View {
                                 loggedBypassAmount = amt
                                 challenge.savedAmount += amt
                                 challenge.saveSettings()
-                                savingsRevealTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { _ in
-                                    withAnimation { phase = .emotionTagging }
+                                savingsRevealTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { _ in
+                                    dismissFromSavings()
                                 }
                             } label: {
                                 Text(String(format: "$%.0f", amt))
                                     .font(.system(size: 16, weight: .bold, design: .rounded))
                                     .foregroundColor(.centsauraGold)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 14)
+                                    .frame(maxWidth: .infinity).padding(.vertical, 14)
                                     .background(Color.centsauraGold.opacity(0.08))
                                     .cornerRadius(12)
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.centsauraGold.opacity(0.22), lineWidth: 1))
@@ -1150,33 +817,16 @@ struct UnlockView: View {
 
             Spacer().frame(height: 24)
 
-            // Cumulative stats strip — only shows real data
             if challenge.savedAmount > 0 || challenge.currentStreak > 0 {
                 HStack(spacing: 0) {
                     if challenge.savedAmount > 0 {
-                        savingsStat(
-                            value: String(format: "$%.0f", challenge.savedAmount),
-                            label: "Total Saved"
-                        )
+                        savingsStat(value: String(format: "$%.0f", challenge.savedAmount), label: "Total Saved")
                         if challenge.currentStreak > 0 {
                             Rectangle().fill(Color.centsauraDivider).frame(width: 1, height: 36)
                         }
                     }
                     if challenge.currentStreak > 0 {
-                        savingsStat(
-                            value: "\(challenge.currentStreak)",
-                            label: "Day Streak"
-                        )
-                    }
-                    let vaultSaved = challenge.vaultItems
-                        .filter { $0.decision == .dismissed }
-                        .reduce(0) { $0 + $1.estimatedCost }
-                    if vaultSaved > 0 {
-                        Rectangle().fill(Color.centsauraDivider).frame(width: 1, height: 36)
-                        savingsStat(
-                            value: String(format: "$%.0f", vaultSaved),
-                            label: "Vault Saves"
-                        )
+                        savingsStat(value: "\(challenge.currentStreak)", label: "Day Streak")
                     }
                 }
                 .padding(.vertical, 14)
@@ -1188,20 +838,18 @@ struct UnlockView: View {
 
             Spacer()
 
-            // Skip / Continue
             Button {
                 savingsRevealTimer?.invalidate()
-                withAnimation { phase = .emotionTagging }
+                dismissFromSavings()
             } label: {
                 Text(loggedBypassAmount != nil ? "Continue" : "Skip").primaryButtonStyle()
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
+            .padding(.horizontal, 24).padding(.bottom, 40)
         }
         .onAppear {
             loggedBypassAmount = nil
-            savingsRevealTimer = Timer.scheduledTimer(withTimeInterval: 6.0, repeats: false) { _ in
-                withAnimation { phase = .emotionTagging }
+            savingsRevealTimer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false) { _ in
+                dismissFromSavings()
             }
         }
         .onDisappear { savingsRevealTimer?.invalidate() }
@@ -1219,75 +867,38 @@ struct UnlockView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Emotion Tagging Screen
-    var emotionTaggingView: some View {
-        VStack(spacing: 32) {
-            Spacer()
-
-            ZStack {
-                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 100, height: 100)
-                Image(systemName: "heart.text.square.fill")
-                    .font(.system(size: 52))
-                    .foregroundColor(.centsauraCoral)
-            }
-
-            VStack(spacing: 8) {
-                Text("One last thing.")
-                    .font(.system(size: 28, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("How do you feel right now?")
-                    .font(.system(size: 16, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-            }
-
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(EmotionTag.allCases, id: \.self) { emotion in
-                    Button {
-                        withAnimation(.spring(response: 0.3)) { selectedEmotion = emotion }
-                    } label: {
-                        VStack(spacing: 8) {
-                            Text(emotion.emoji).font(.system(size: 30))
-                            Text(emotion.label)
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .foregroundColor(selectedEmotion == emotion ? .centsauraCoral : .centsauraTextSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(selectedEmotion == emotion ? Color.centsauraCoral.opacity(0.1) : Color.centsauraCardBg)
-                        .cornerRadius(14)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(selectedEmotion == emotion ? Color.centsauraCoral.opacity(0.4) : Color.centsauraDivider, lineWidth: 1)
-                        )
-                    }
-                }
-            }
-            .padding(.horizontal, 32)
-
-            Spacer()
-
-            Button {
-                let trimmed = journalResponse.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    challenge.addBypassJournalEntry(response: trimmed, challengeType: challenge.currentChallengeType)
-                }
-                challenge.recordPunishment(useGraceDay: usedGraceDay)
-                challenge.clearPunishmentDeadline()
-                challenge.clearPunishmentNotifications()
-                dismiss()
-            } label: {
-                Text("Done").primaryButtonStyle()
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
-        }
+    /// Records the completed punishment exactly once (with the chosen grace-day
+    /// state) and stops the deadline watcher. Called when the user leaves the
+    /// punishment-complete screen, BEFORE the optional savings logging, so a
+    /// swipe-away on the savings screen can never skip the record, and so the
+    /// deadline timer cannot flip to "expired" after a real completion.
+    private func recordPunishmentOnce() {
+        guard !didComplete else { return }
+        didComplete = true
+        deadlineTimer?.invalidate()
+        challenge.recordPunishment(useGraceDay: usedGraceDay)
+        challenge.clearPunishmentDeadline()
+        challenge.clearPunishmentNotifications()
     }
 
-    // MARK: - Deadline Banner
+    /// The challenge was completed (reps done or commitment typed). Stop the
+    /// deadline watcher first so it cannot race to "expired" after a real win.
+    private func markChallengeComplete() {
+        guard phase != .deadlineExpired, !didComplete else { return }
+        deadlineTimer?.invalidate()
+        withAnimation { phase = .punishmentComplete }
+    }
+
+    private func dismissFromSavings() {
+        savingsRevealTimer?.invalidate()
+        dismiss()
+    }
+
+    // MARK: - Deadline
+
     var deadlineBanner: some View {
         HStack(spacing: 8) {
-            Image(systemName: "timer")
-                .font(.system(size: 13, weight: .semibold))
+            Image(systemName: "timer").font(.system(size: 13, weight: .semibold))
             Text("Complete within")
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
             Text(timeString(deadlineTimeRemaining))
@@ -1296,300 +907,22 @@ struct UnlockView: View {
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
         }
         .foregroundColor(deadlineTimeRemaining < 1800 ? .red : .orange)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 16).padding(.vertical, 10)
         .background((deadlineTimeRemaining < 1800 ? Color.red : Color.orange).opacity(0.12))
         .cornerRadius(10)
-        .padding(.top, 16)
-        .padding(.horizontal, 20)
-    }
-
-    // MARK: - Deadline Expired View
-    var deadlineExpiredView: some View {
-        VStack(spacing: 28) {
-            Spacer()
-            ZStack {
-                Circle().fill(Color.red.opacity(0.12)).frame(width: 120, height: 120)
-                Image(systemName: "timer.slash")
-                    .font(.system(size: 64))
-                    .foregroundColor(.red)
-            }
-            VStack(spacing: 12) {
-                Text("Time's Up.")
-                    .font(.system(size: 32, weight: .black, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-                Text("You had 3 hours to complete your punishment. You didn't open the app in time. Your streak has been reset.")
-                    .font(.system(size: 16, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-            }
-            Spacer()
-            Button { dismiss() } label: {
-                Text("Got It").primaryButtonStyle()
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 40)
-        }
-    }
-
-    // MARK: - Consequence Mirror (replaces hard block dead-end)
-    var hardBlockedView: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 24) {
-                Spacer().frame(height: 24)
-
-                // Header
-                VStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 40))
-                        .foregroundColor(.centsauraCoral)
-                    Text("Blocked Today.")
-                        .font(.system(size: 28, weight: .black, design: .rounded))
-                        .foregroundColor(.centsauraTextPrimary)
-                    if challenge.hardBlockTimeRemaining > 0 {
-                        Text("Access resumes in \(timeString(challenge.hardBlockTimeRemaining))")
-                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                            .foregroundColor(.centsauraTextSecondary)
-                    }
-                }
-
-                // This week at a glance
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("THIS WEEK SO FAR")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .kerning(2)
-
-                    consequenceStat(
-                        label: "Bypass attempts",
-                        value: "\(challenge.weeklyUnlockCount)",
-                        barFill: 1.0,
-                        color: .centsauraCoral
-                    )
-                    consequenceStat(
-                        label: "Estimated impulse spend",
-                        value: String(format: "$%.0f at risk", challenge.estimatedWeeklyImpulseCost),
-                        barFill: min(challenge.estimatedWeeklyImpulseCost / 300.0, 1.0),
-                        color: .centsauraGold
-                    )
-                    consequenceStat(
-                        label: "Time in challenges",
-                        value: "\(challenge.weeklyUnlockCount * 3) min spent",
-                        barFill: min(Double(challenge.weeklyUnlockCount) / 10.0, 1.0),
-                        color: .centsauraTextSecondary
-                    )
-                }
-                .centsauraCard()
-                .padding(.horizontal, 20)
-
-                // 30-day projection
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("IF THIS CONTINUES 30 DAYS")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .kerning(2)
-
-                    let projectedBypasses = challenge.weeklyUnlockCount * 4
-                    let projectedSpend = challenge.estimatedWeeklyImpulseCost * 4
-                    let projectedMinutes = projectedBypasses * 3
-
-                    projectionRow(icon: "arrow.up.circle.fill", color: .red,
-                                  text: "\(projectedBypasses) total bypasses")
-                    projectionRow(icon: "dollarsign.circle.fill", color: .red,
-                                  text: String(format: "$%.0f spent on impulse purchases", projectedSpend))
-                    projectionRow(icon: "timer", color: .orange,
-                                  text: "\(projectedMinutes / 60)h \(projectedMinutes % 60)m doing punishment challenges")
-                    projectionRow(icon: "flame.slash", color: .red,
-                                  text: "Streak at risk")
-                }
-                .centsauraCard()
-                .padding(.horizontal, 20)
-
-                // If you hold the line
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("IF YOU HOLD FROM HERE")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(.centsauraTextSecondary)
-                        .kerning(2)
-
-                    projectionRow(icon: "dollarsign.circle.fill", color: .centsauraGold,
-                                  text: String(format: "$%.0f kept", challenge.estimatedWeeklyImpulseCost * 4))
-                    projectionRow(icon: "flame.fill", color: .centsauraCoral,
-                                  text: "Streak preserved — day \(challenge.currentDay) of 30")
-                    projectionRow(icon: "brain.head.profile", color: .centsauraGold,
-                                  text: "Habit loop weakening — day 21 is the turning point")
-                }
-                .centsauraCard()
-                .padding(.horizontal, 20)
-
-                Button {
-                    let content = UNMutableNotificationContent()
-                    content.title = "Block Lifted"
-                    content.body = "Your hard block has expired. You can access Centsaura again."
-                    content.sound = .default
-                    let trigger = UNTimeIntervalNotificationTrigger(
-                        timeInterval: max(challenge.hardBlockTimeRemaining, 60),
-                        repeats: false
-                    )
-                    let request = UNNotificationRequest(
-                        identifier: "hard_block_lifted",
-                        content: content,
-                        trigger: trigger
-                    )
-                    UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
-                } label: {
-                    Text("Remind me when block lifts")
-                        .ghostButtonStyle()
-                }
-                .padding(.horizontal, 24)
-
-                Button { dismiss() } label: {
-                    Text("Got It").primaryButtonStyle()
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func consequenceStat(label: String, value: String, barFill: Double, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 13, design: .rounded))
-                    .foregroundColor(.centsauraTextSecondary)
-                Spacer()
-                Text(value)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundColor(.centsauraTextPrimary)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3).fill(Color.centsauraDivider).frame(height: 4)
-                    RoundedRectangle(cornerRadius: 3).fill(color)
-                        .frame(width: geo.size.width * CGFloat(barFill), height: 4)
-                }
-            }
-            .frame(height: 4)
-        }
-    }
-
-    @ViewBuilder
-    private func projectionRow(icon: String, color: Color, text: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundColor(color)
-                .frame(width: 22)
-            Text(text)
-                .font(.system(size: 14, design: .rounded))
-                .foregroundColor(.centsauraTextPrimary)
-        }
-    }
-
-    // MARK: - Helpers
-
-    var challengeDescription: String {
-        if challenge.weeklyUnlockCount == 0 {
-            return "\(totalBreathCycles) Breathing Cycle\(totalBreathCycles > 1 ? "s" : "") (4-4-4)"
-        }
-        switch challenge.currentChallengeType {
-        case .pushups:    return "\(challenge.repsRequired) Push-Ups"
-        case .situps:     return "\(challenge.repsRequired) Sit-Ups"
-        case .squats:     return "\(challenge.repsRequired) Squats"
-        case .wallSit:    return "60 Second Wall Sit"
-        case .typing:     return "Typing Challenge"
-        case .unscramble: return "Word Unscramble"
-        }
-    }
-
-    func beginChallenge() {
-        if challenge.weeklyUnlockCount == 0 {
-            withAnimation { phase = .breathing }
-            return
-        }
-        switch challenge.currentChallengeType {
-        case .pushups, .situps, .squats:
-            startCountdown()
-        case .wallSit:
-            startWallSit()
-        case .typing:
-            withAnimation { phase = .typing }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { isTypingFocused = true }
-        case .unscramble:
-            withAnimation { phase = .unscrambling }
-        }
-    }
-
-    func startCountdown() {
-        phase = .countdown
-        countdown = 3
-        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { timer in
-            if countdown > 0 {
-                countdown -= 1
-            } else {
-                timer.invalidate()
-                withAnimation { phase = .exercising }
-            }
-        }
-    }
-
-    func startWallSit() {
-        wallSitTimeRemaining = 60
-        withAnimation { phase = .wallSitting }
-        wallSitTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { timer in
-            if wallSitTimeRemaining > 0 {
-                wallSitTimeRemaining -= 1
-            } else {
-                timer.invalidate()
-                withAnimation { phase = .punishmentComplete }
-            }
-        }
-    }
-
-    func handleTypingInput(_ newValue: String) {
-        let now = Date()
-        let elapsed = now.timeIntervalSince(lastKeystroke)
-        if newValue.count > typedText.count {
-            if elapsed < keystrokeDelay {
-                isTypingLocked = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    typedText = String(newValue.dropLast())
-                    isTypingLocked = false
-                }
-                return
-            }
-        }
-        lastKeystroke = now
-        if newValue == targetPhrase {
-            withAnimation { phase = .punishmentComplete }
-        }
-        if newValue.count > targetPhrase.count {
-            typedText = String(newValue.prefix(targetPhrase.count))
-        }
-    }
-
-    func checkUnscramble() {
-        if unscrambleInput.uppercased().trimmingCharacters(in: .whitespaces) == currentWord.answer {
-            withAnimation { phase = .punishmentComplete }
-        } else {
-            unscrambleWrong = true
-            unscrambleAttempts += 1
-            unscrambleInput = ""
-            if unscrambleAttempts >= 3 {
-                currentWord = MoneyWords.random()
-                unscrambleAttempts = 0
-                unscrambleWrong = false
-            }
-        }
+        .padding(.top, 16).padding(.horizontal, 20)
     }
 
     func startDeadlineCountdown() {
         deadlineTimeRemaining = challenge.punishmentTimeRemaining
         guard deadlineTimeRemaining > 0 else { return }
         deadlineTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+            // Once the challenge is completed (or recorded), stop watching the
+            // deadline so a cleared deadline cannot read as "expired".
+            if didComplete || phase == .punishmentComplete || phase == .savingsReveal {
+                deadlineTimer?.invalidate()
+                return
+            }
             deadlineTimeRemaining = challenge.punishmentTimeRemaining
             if deadlineTimeRemaining <= 0 {
                 deadlineTimer?.invalidate()
@@ -1607,26 +940,73 @@ struct UnlockView: View {
         return String(format: "%d:%02d", m, s)
     }
 
-    // MARK: - Pose Session
-
-    func startPoseSession() {
-        repCount = 0
-        repFeedback = "Get in position..."
-        repIntensity = 0
-        let counter = BodyPoseRepCounter(
-            exercise: challenge.currentChallengeType,
-            targetReps: challenge.repsRequired,
-            onUpdate: { count, feedback, depth in
-                self.repCount = count
-                self.repFeedback = feedback
-                self.repIntensity = depth
-            },
-            onComplete: {
-                withAnimation { self.phase = .punishmentComplete }
+    var deadlineExpiredView: some View {
+        VStack(spacing: 28) {
+            Spacer()
+            ZStack {
+                Circle().fill(Color.red.opacity(0.12)).frame(width: 120, height: 120)
+                Image(systemName: "timer.slash").font(.system(size: 64)).foregroundColor(.red)
             }
-        )
-        poseCounter = counter
-        isCounterReady = true
-        counter.start()
+            VStack(spacing: 12) {
+                Text("Time's Up.")
+                    .font(.system(size: 32, weight: .black, design: .rounded))
+                    .foregroundColor(.centsauraTextPrimary)
+                Text("You had 3 hours to complete your challenge and didn't open the app in time. Your streak has been reset.")
+                    .font(.system(size: 16, design: .rounded))
+                    .foregroundColor(.centsauraTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            Spacer()
+            Button { dismiss() } label: { Text("Got It").primaryButtonStyle() }
+                .padding(.horizontal, 24).padding(.bottom, 40)
+        }
+    }
+
+    // MARK: - Hard Block (terminal; consequence-mirror projections removed)
+
+    var hardBlockedView: some View {
+        VStack(spacing: 28) {
+            Spacer()
+            ZStack {
+                Circle().fill(Color.centsauraCoral.opacity(0.12)).frame(width: 120, height: 120)
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 60)).foregroundColor(.centsauraCoral)
+            }
+            VStack(spacing: 12) {
+                Text("Blocked Today.")
+                    .font(.system(size: 32, weight: .black, design: .rounded))
+                    .foregroundColor(.centsauraTextPrimary)
+                if challenge.hardBlockTimeRemaining > 0 {
+                    Text("Access resumes in \(timeString(challenge.hardBlockTimeRemaining))")
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.centsauraTextSecondary)
+                }
+                Text("You hit 10 bypass attempts this week. Access is paused for the rest of today so the urge can settle.")
+                    .font(.system(size: 16, design: .rounded))
+                    .foregroundColor(.centsauraTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            Spacer()
+            Button { scheduleHardBlockReminder() } label: {
+                Text("Remind me when block lifts").ghostButtonStyle()
+            }
+            .padding(.horizontal, 24)
+            Button { dismiss() } label: { Text("Got It").primaryButtonStyle() }
+                .padding(.horizontal, 24).padding(.bottom, 40)
+        }
+    }
+
+    private func scheduleHardBlockReminder() {
+        let content = UNMutableNotificationContent()
+        content.title = "Block Lifted"
+        content.body = "Your hard block has expired. You can access Centsaura again."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(
+            timeInterval: max(challenge.hardBlockTimeRemaining, 60), repeats: false)
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "hard_block_lifted", content: content, trigger: trigger),
+            withCompletionHandler: nil)
     }
 }

@@ -326,6 +326,7 @@ struct DashboardView: View {
                     .padding(.horizontal, 20)
                     .sheet(isPresented: $showUnlockView) {
                         UnlockView().environmentObject(challenge)
+                            .interactiveDismissDisabled()
                     }
                     .sheet(isPresented: $showReport) {
                         WeeklyReportSheet().environmentObject(report)

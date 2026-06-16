@@ -26,8 +26,23 @@ session, and at least once every 5 queries. Build (filtered) between every query
                   to the challenges row; display_name column added in supabase-setup.md
                   (RLS unchanged). ContentView routes signed-out/unfinished users into
                   onboarding; standalone AuthRootView/ConsentView no longer top-level gates.
-- [ ] QUERY 5   - Flatten UnlockView from ~21 phases to 4 (Cost Receipt -> reflection
-                  -> escalating pushups -> savings reveal). Pushups only. Build after.
+- [x] QUERY 5   - DONE (build green; adversarial-reviewer run). UnlockView 1699 -> 1012
+                  lines, 4 phases (Cost Receipt -> reflection -> escalating pushups ->
+                  savings), pushups only. Accessibility Mode swaps ONLY the pushup step for
+                  one typed commitment (no menu, no second track). startAtChallenge lets the
+                  shield-gate path skip reflection (NotificationCoordinator); ReflectionGate
+                  kept intact (reason input stays there per 2.5.1). Retired CopingChoice +
+                  BypassCopingChoice + BypassAuditEntry + recordBypassAudit +
+                  personalizedTypingPhrase + mostCommonBypassEmotion + copingWinsCount;
+                  pickRandomChallenge forced to .pushups. ChallengeType enum cases kept to
+                  avoid touching the Vision rep engine (constraint 4); flow is pushups-only.
+                  Reflection writes a CostEvent with reason = picked or fuzzy-matched
+                  (word-overlap, no AI). Camera requested at point of use with a denied state.
+                  ADVERSARIAL FIX (Saboteur, CRITICAL): recordPunishment moved to the
+                  punishment-complete buttons + deadline timer stopped on completion +
+                  guarded, so a cleared deadline can no longer flip to "expired" after a real
+                  win and a swipe-away cannot skip the record; interactiveDismissDisabled on
+                  the punishment sheets.
 - [ ] QUERY 6   - Replace Journal AND Vault with the Insight tab (Swift Charts, coral /
                   warm-black, hero trend graph + ranked reason breakdown). Drop Vault
                   entirely. Tear down Journal + transitional helpers here. Build after.

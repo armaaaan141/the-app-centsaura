@@ -55,6 +55,9 @@ struct CentsauraApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var splashDone = false
     @State private var showPunishment = false
+    // True only when the punishment is reached from the shield gate (reflection
+    // already done), so UnlockView skips its Cost Receipt + reflection phases.
+    @State private var punishmentStartAtChallenge = false
     @State private var showReflection = false
     @State private var showDeadlineExpiredAlert = false
     @State private var showDay31 = false
@@ -99,15 +102,20 @@ struct CentsauraApp: App {
                     .environmentObject(report)
                     .preferredColorScheme(.dark)
                     .sheet(isPresented: $showPunishment) {
-                        UnlockView()
+                        UnlockView(startAtChallenge: punishmentStartAtChallenge)
                             .environmentObject(challenge)
+                            // A swipe-away after completing the reps but before
+                            // tapping through would skip recordPunishment. Force
+                            // the buttons (Go Back exits intentionally via dismiss).
+                            .interactiveDismissDisabled()
                     }
                     .sheet(isPresented: $showReflection) {
                         ReflectionGateView(onDoPushups: {
                             showReflection = false
-                            // Hand off to the existing QuickPose challenge as the
-                            // escalation alternative to writing.
+                            // Reflection already happened in the gate. Hand off to the
+                            // push-up challenge and skip UnlockView's reflection phase.
                             challenge.triggerPunishment()
+                            punishmentStartAtChallenge = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                                 showPunishment = true
                             }
@@ -148,6 +156,7 @@ struct CentsauraApp: App {
                             if url.host == "reflect" {
                                 checkReflectionPending()
                             } else if url.host == "punishment" {
+                                punishmentStartAtChallenge = false
                                 showPunishment = true
                             }
                         }
@@ -248,6 +257,8 @@ struct CentsauraApp: App {
             ))
         }
 
+        // Forced/direct punishment (no prior reflection): run the full 4-phase flow.
+        punishmentStartAtChallenge = false
         showPunishment = true
     }
 }
