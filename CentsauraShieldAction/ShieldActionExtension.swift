@@ -33,7 +33,7 @@ class ShieldActionExtension: ShieldActionDelegate {
     ) {
         let tokenData = try? PropertyListEncoder().encode(application)
         handle(action: action, tokenKey: CostReceiptStore.tokenKey(application),
-               appTokenData: tokenData, completionHandler: completionHandler)
+               appTokenData: tokenData, source: "app", completionHandler: completionHandler)
     }
 
     // MARK: - App category
@@ -44,7 +44,7 @@ class ShieldActionExtension: ShieldActionDelegate {
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         handle(action: action, tokenKey: CostReceiptStore.tokenKey(category),
-               appTokenData: nil, completionHandler: completionHandler)
+               appTokenData: nil, source: "category", completionHandler: completionHandler)
     }
 
     // MARK: - Web domain
@@ -55,7 +55,7 @@ class ShieldActionExtension: ShieldActionDelegate {
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         handle(action: action, tokenKey: CostReceiptStore.tokenKey(webDomain),
-               appTokenData: nil, completionHandler: completionHandler)
+               appTokenData: nil, source: "web", completionHandler: completionHandler)
     }
 
     // MARK: - Shared
@@ -64,6 +64,7 @@ class ShieldActionExtension: ShieldActionDelegate {
         action: ShieldAction,
         tokenKey: String,
         appTokenData: Data?,
+        source: String,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
         switch action {
@@ -73,11 +74,12 @@ class ShieldActionExtension: ShieldActionDelegate {
             defaults.set(true, forKey: CostReceiptKeys.reflectionPending)
             if let appTokenData { defaults.set(appTokenData, forKey: CostReceiptKeys.activeToken) }
             else { defaults.removeObject(forKey: CostReceiptKeys.activeToken) }
+            defaults.set(source, forKey: CostReceiptKeys.activeSource)
             postDarwinReflectRequested()
             scheduleReflectNotification()
 
         case .secondaryButtonPressed:
-            // "Not now": terminal outcome — the user chose to stay blocked.
+            // "Not now": terminal outcome - the user chose to stay blocked.
             let count = store.counts(forKey: tokenKey).today
             store.appendEvent(CostEvent(
                 id: UUID().uuidString,
@@ -86,7 +88,8 @@ class ShieldActionExtension: ShieldActionDelegate {
                 shieldShownCount: count,
                 reflectionText: nil,
                 outcome: CostOutcome.stayedBlocked.rawValue,
-                unlockDurationGranted: 0
+                unlockDurationGranted: 0,
+                source: source
             ))
 
         @unknown default:

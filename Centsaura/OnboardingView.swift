@@ -377,7 +377,7 @@ struct OnboardingView: View {
                     .font(.system(size: 32, weight: .black, design: .rounded))
                     .foregroundColor(.centsauraTextPrimary)
                     .multilineTextAlignment(.center)
-                Text("Bypass challenges include push-ups, sit-ups, and squats. Is there any reason those won't work for you?")
+                Text("Bypass challenges are push-ups. Is there any reason physical exercise won't work for you?")
                     .font(.system(size: 15, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .multilineTextAlignment(.center)
@@ -388,15 +388,15 @@ struct OnboardingView: View {
                 accessibilityOption(
                     icon: "figure.strengthtraining.traditional",
                     title: "Physical challenges are fine",
-                    subtitle: "Push-ups, sit-ups, squats, wall sits",
+                    subtitle: "Push-ups, with reps that increase the more you bypass",
                     selected: !challenge.accessibilityMode
                 ) {
                     challenge.accessibilityMode = false
                 }
                 accessibilityOption(
                     icon: "keyboard",
-                    title: "Use text-based challenges",
-                    subtitle: "Typing challenges and word unscramble only",
+                    title: "Use a written commitment instead",
+                    subtitle: "Type a commitment phrase instead of doing push-ups",
                     selected: challenge.accessibilityMode
                 ) {
                     challenge.accessibilityMode = true
@@ -972,17 +972,28 @@ struct OnboardingView: View {
                                         .foregroundColor(.centsauraTextPrimary)
                                 }
                             }
-                            Text("selected — all will trigger punishment")
+                            Text("selected - all will trigger punishment")
                                 .font(.system(size: 12, design: .rounded))
                                 .foregroundColor(.centsauraTextSecondary)
                         }
                         .centsauraCard()
                         .padding(.horizontal, 20)
+
+                        if !blocking.activitySelection.categoryTokens.isEmpty {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundColor(.centsauraCoral)
+                                Text("You picked a whole category. That blocks every app and site inside it, not just shopping ones - double check that's what you want.")
+                                    .font(.system(size: 12, design: .rounded))
+                                    .foregroundColor(.centsauraTextSecondary)
+                            }
+                            .padding(.horizontal, 20)
+                        }
                     } else {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.circle")
                                 .foregroundColor(.centsauraTextSecondary)
-                            Text("Nothing selected yet — open the picker below")
+                            Text("Nothing selected yet - open the picker below")
                                 .font(.system(size: 13, design: .rounded))
                                 .foregroundColor(.centsauraTextSecondary)
                         }
@@ -1294,10 +1305,10 @@ struct OnboardingView: View {
                     legalDocHeader("PRIVACY POLICY")
 
                     legalBlock(heading: "The Short Version",
-                        body: "Most of what Centsaura records about your behavior — journal entries, moods, vault items, savings figures — stays on your device only. Your account email and your challenge progress (streak, days, and a record that a bypass occurred) sync to your account so they survive a reinstall. We never receive which apps or websites you block, and we never sell anything.")
+                        body: "Most of what Centsaura records about your behavior - bypass reasons, savings figures, your weekly report - stays on your device only. Your account email and your challenge progress (streak, days, and a record that a bypass occurred) sync to your account so they survive a reinstall. We never receive which apps or websites you block, and we never sell anything.")
 
                     legalBlock(heading: "What We Collect",
-                        body: "• Email address and password — handled by our authentication provider, Supabase\n• Challenge progress synced to your account: streak, days completed, and bypass events (time, a coarse type, and any exercise reps completed) — protected by row-level security so only you can read it\n• Journal entries, emotions, moods, vault items, savings amounts, and goals — stored locally on your device only, never transmitted\n• Camera: activated in real-time for rep counting only. No images, video, or biometric data are recorded, saved, or transmitted. Processing is done entirely in device memory and discarded after each rep.\n• Screen Time selections and any blocked-app attempts: kept entirely on your device via Apple's system. We never receive which apps or websites you choose to block.")
+                        body: "• Email address and password - handled by our authentication provider, Supabase\n• Challenge progress synced to your account: streak, days completed, and bypass events (time, a coarse type, and any exercise reps completed) - protected by row-level security so only you can read it\n• Bypass reasons, savings amounts, and your goal - stored locally on your device only, never transmitted\n• Camera: activated in real-time for rep counting only. No images, video, or biometric data are recorded, saved, or transmitted. Processing is done entirely in device memory and discarded after each rep.\n• Screen Time selections and any blocked-app attempts: kept entirely on your device via Apple's system. We never receive which apps or websites you choose to block.")
 
                     legalBlock(heading: "What We Do Not Collect",
                         body: "No location data. No contacts. No health data. No advertising identifiers. No analytics SDK. No crash telemetry. No browsing history. No social network data.")
@@ -1336,7 +1347,7 @@ struct OnboardingView: View {
                         body: "Centsaura is a personal finance habit tool — not a financial advisor, therapist, or medical device. Nothing in the app is professional advice. No specific financial or behavioral outcome is guaranteed.")
 
                     legalBlock(heading: "Physical Activity",
-                        body: "Challenge features include push-ups, squats, sit-ups, and wall sits. By using these features you confirm you are voluntarily choosing to exercise and are solely responsible for your physical safety. Consult a physician before starting any exercise program. If you are under 18, a parent or guardian must approve and supervise your use of these features. Team Centsaura is not responsible for any injury resulting from use of the exercise features. Non-physical, text-based challenges are always available as an alternative — you can switch to them at any time in Settings if physical exercise is not appropriate for you.")
+                        body: "The bypass challenge is push-ups. By using this feature you confirm you are voluntarily choosing to exercise and are solely responsible for your physical safety. Consult a physician before starting any exercise program. If you are under 18, a parent or guardian must approve and supervise your use of this feature. Team Centsaura is not responsible for any injury resulting from use of the exercise feature. A non-physical alternative (a typed commitment in place of push-ups) is available in Accessibility Mode if physical exercise is not appropriate for you.")
 
                     legalBlock(heading: "Screen Time Access",
                         body: "Centsaura uses Apple's Screen Time API under your explicit authorization. You can revoke this at any time through Settings → Screen Time. Centsaura does not control your device — all restrictions operate through Apple's own system under your authorization.")
@@ -1345,7 +1356,7 @@ struct OnboardingView: View {
                         body: "You may not use Centsaura for unlawful purposes, create multiple accounts to circumvent features, or attempt to reverse engineer or tamper with the app.")
 
                     legalBlock(heading: "Intellectual Property",
-                        body: "All Centsaura content — name, logo, design, code, challenge structure — is owned by Team Centsaura. Your personal content (journals, vault items) belongs to you.")
+                        body: "All Centsaura content - name, logo, design, code, challenge structure - is owned by Team Centsaura. Your personal content (goals, reflections) belongs to you.")
 
                     legalBlock(heading: "Limitation of Liability",
                         body: "Team Centsaura's total liability to you shall not exceed the amount you paid in the 12 months before a claim (or $10 USD if no payment was made). We are not liable for indirect, incidental, or consequential damages.")

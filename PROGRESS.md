@@ -58,15 +58,43 @@ session, and at least once every 5 queries. Build (filtered) between every query
                   Blocking & Protection (open), Challenge (open), Your Data (closed),
                   About (closed), Account (closed), Developer (#if DEBUG, closed). No
                   functionality removed; reset moved to Account section.
-- [~] QUERY 8   - Verify handoffs + boundaries end to end. B3 (Monitor source -> coarse
-                  value) DONE EARLY. Still pending: full end-to-end boundary verify +
-                  /security-review on the boundary. Final pass.
+- [x] QUERY 8   - DONE (build green). Traced the full chain: shield tap (ShieldActionExtension)
+                  -> reflection gate / UnlockView (CostEvent) -> ChallengeManager.recordPunishment
+                  /handleExpiredPunishment (ShieldEvent -> bypass_events) -> InsightView read.
+                  Findings fixed:
+                  1. No writer ever populated CostEvent.source (the coarse app/category/web
+                     bucket only existed as a concept, not a stored value). Added
+                     CostEvent.source: String? (decode-safe) + CostReceiptKeys.activeSource
+                     App Group key. ShieldActionExtension's three token-type overrides now pass
+                     a literal "app"/"category"/"web" into the shared handler, which stamps it
+                     directly on secondaryButtonPressed's CostEvent and persists it to the App
+                     Group for primaryButtonPressed; ReflectionGateView and UnlockView read it
+                     back and stamp it on the reflection-step CostEvent. ReflectionGateView
+                     clears the new key alongside the existing activeToken clear.
+                  2. Onboarding's blocked-app picker page had no warning when the user selected
+                     an entire Activity Category (broad, blocks everything in it). Added a
+                     one-line caution note shown only when categoryTokens is non-empty.
+                  3. Stale copy from before Q5/Q6: the onboarding Accessibility page still
+                     described "typing challenges and word unscramble" (removed in Q5 - Q5's
+                     real behavior is ONE typed-commitment screen, no menu), and the legal
+                     Privacy/ToS blocks still referenced Vault/Journal (removed in Q6) and
+                     squats/sit-ups/wall-sits (Q5 made it pushups-only). Rewrote all of these
+                     to match actual current behavior. Also fixed two stale code comments in
+                     Shared/CostReceipt.swift claiming CostEvents still sync to Supabase
+                     (Q2 already stopped that; the comments just hadn't caught up).
+                  4. Verified (and confirmed via /security-review, no findings): CostEvent
+                     still never syncs to Supabase (archivePendingCostEvents only writes
+                     on-device history); the new source field can only ever hold one of the
+                     three hardcoded literals, never free text or app identity; it does not
+                     cross-contaminate with the separate, already-synced ShieldEvent.source
+                     pipeline (bypass_events).
+                  B3 (Monitor source -> coarse value) was already done earlier in the pass.
 
 ## Current status
 
-QUERIES 1-7 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
-unchanged (no extension changes in Q6/Q7). Latest commit at this update: (Q7 commit pending).
-NEXT: QUERY 8 (end-to-end verify + /security-review on the boundary).
+QUERIES 1-8 COMPLETE + B3, all building green (xcodebuild iOS Simulator). /security-review
+run on the Q8 diff: no findings. NEXT: none - coherence pass complete. Remaining items are
+documented known debt (see QUERIES.md "Known debt to revisit"), not required for V1.
 
 Done-state recap:
 - Q1 wage removal; Q2 stop CostEvent sync (+ supabase-setup.md flags cost_events droppable);

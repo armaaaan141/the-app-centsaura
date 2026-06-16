@@ -15,17 +15,19 @@ import Foundation
 //   • The ShieldConfiguration extension is the ONLY writer of the counter
 //     (`recordShield`). The action extension and main app only READ counts.
 //   • The event log is append-only; whichever process acts writes a row, and
-//     the main app drains the queue to Supabase on foreground.
+//     the main app drains the queue into the on-device history on foreground
+//     (never to Supabase - see PRIVACY above).
 
 enum CostReceiptKeys {
     static let suite          = "group.serenity.centsaura"
     static let appMeta        = "cr_app_meta"         // [tokenKey: AppMeta]
     static let counts         = "cr_counts"           // [tokenKey: [yyyy-MM-dd: Int]]
     static let lastShown      = "cr_last_shown"       // [tokenKey: epochSeconds]
-    static let pendingEvents  = "cr_pending_events"   // [CostEvent] — sync queue, drained to Supabase
+    static let pendingEvents  = "cr_pending_events"   // [CostEvent] - append-only queue, drained into the on-device history only (never synced to Supabase)
     static let eventHistory   = "cr_event_history"    // [CostEvent] — durable on-device log, NEVER cleared by sync (MAIN APP ONLY — never read/written by an extension)
     static let monthUnlocks   = "cr_month_unlocks"    // [tokenKey: [yyyy-MM: Int]] — tiny per-app unlock tally the shield reads cheaply
     static let activeToken    = "cr_active_token"     // Data (serialized ApplicationToken)
+    static let activeSource   = "cr_active_source"    // String: "app" | "category" | "web"
     static let reflectionPending = "cr_reflection_pending" // Bool
     static let unlockUntil    = "cr_unlock_until"     // Date
     static let unlockToken    = "cr_unlock_token"     // Data (serialized ApplicationToken)
@@ -69,11 +71,12 @@ struct CostEvent: Codable {
     let reflectionText: String?
     let outcome: String           // CostOutcome.rawValue
     let unlockDurationGranted: Int // seconds
-    var reason: String?           // ImpulseReason.rawValue — local only, powers the weekly report (never synced)
+    var reason: String?           // ImpulseReason.rawValue - local only, powers the weekly report (never synced)
+    var source: String?           // coarse only: "app" | "category" | "web" - local only, never synced
 
-    // Explicit init so `reason` is optional at every existing call site and
-    // absent in old stored events decodes to nil (synthesized Decodable maps a
-    // missing key for an Optional to nil).
+    // Explicit init so `reason`/`source` are optional at every existing call
+    // site and absent in old stored events decodes to nil (synthesized
+    // Decodable maps a missing key for an Optional to nil).
     init(
         id: String,
         occurredAt: Date,
@@ -82,7 +85,8 @@ struct CostEvent: Codable {
         reflectionText: String?,
         outcome: String,
         unlockDurationGranted: Int,
-        reason: String? = nil
+        reason: String? = nil,
+        source: String? = nil
     ) {
         self.id = id
         self.occurredAt = occurredAt
@@ -92,6 +96,7 @@ struct CostEvent: Codable {
         self.outcome = outcome
         self.unlockDurationGranted = unlockDurationGranted
         self.reason = reason
+        self.source = source
     }
 }
 

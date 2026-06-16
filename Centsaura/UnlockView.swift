@@ -171,6 +171,10 @@ struct UnlockView: View {
         return "unknown"
     }
 
+    private var activeSource: String? {
+        UserDefaults(suiteName: CostReceiptKeys.suite)?.string(forKey: CostReceiptKeys.activeSource)
+    }
+
     var costReceiptView: some View {
         VStack(spacing: 24) {
             stepIndicator
@@ -333,7 +337,8 @@ struct UnlockView: View {
             reflectionText: trimmedReflection.isEmpty ? nil : trimmedReflection,
             outcome: CostOutcome.didPushups.rawValue,
             unlockDurationGranted: 0,
-            reason: reason.rawValue
+            reason: reason.rawValue,
+            source: activeSource
         ))
         ShieldEventSync.shared.archivePendingCostEvents()
     }

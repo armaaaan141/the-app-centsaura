@@ -38,6 +38,10 @@ struct ReflectionGateView: View {
         return "unknown"
     }
 
+    private var activeSource: String? {
+        UserDefaults(suiteName: CostReceiptKeys.suite)?.string(forKey: CostReceiptKeys.activeSource)
+    }
+
     private var receipt: String {
         let counts = store.counts(forKey: tokenKey)
         return store.receiptText(forKey: tokenKey, todayCount: counts.today, weekCount: counts.week)
@@ -248,13 +252,15 @@ struct ReflectionGateView: View {
             reflectionText: reflectionText,
             outcome: outcome.rawValue,
             unlockDurationGranted: unlockSeconds,
-            reason: selectedReason?.rawValue
+            reason: selectedReason?.rawValue,
+            source: activeSource
         ))
 
         // Clear the gate handoff so it doesn't re-present.
         let defaults = UserDefaults(suiteName: CostReceiptKeys.suite)
         defaults?.set(false, forKey: CostReceiptKeys.reflectionPending)
         defaults?.removeObject(forKey: CostReceiptKeys.activeToken)
+        defaults?.removeObject(forKey: CostReceiptKeys.activeSource)
         defaults?.synchronize()
 
         if outcome != .proceeded {

@@ -1,7 +1,7 @@
 # Centsaura V1 - Query Tracker
 
 At-a-glance status of every task requested. Full detail lives in PROGRESS.md; this page is
-the scannable summary. Latest pushed commit: 22fbc3c.
+the scannable summary. Latest pushed commit: (Q8 pending, see below).
 
 ## Completed
 
@@ -14,15 +14,13 @@ the scannable summary. Latest pushed commit: 22fbc3c.
 | Q4 | Auth into onboarding | Supabase auth + legal/13+ gate folded into onboarding before any personal data; name + goal sync to the user's row; pitch pages merged. | f7b6ea1 |
 | Q5 | Collapse UnlockView to 4 phases | Cost Receipt -> reflection -> escalating pushups -> savings. Pushups only. Accessibility Mode swaps only the pushup step for one typed commitment. Adversarial-review fixed a critical deadline/record race. | dd82f8d |
 | Q6 | Insight tab | InsightView (Swift Charts): 12-week trend, ranked impulse reasons, all-time stats, bypasses vs clean days, weekly report card. Vault + Journal deleted. ChallengeManager cleaned of all vault/journal state/helpers. 4 tabs -> 3. | b628251 |
-| Q7 | Settings cleanup | SettingsSection custom collapsible component. Six sections: Blocking & Protection, Challenge, Your Data, About, Account, Developer. No functionality removed. | (pending) |
+| Q7 | Settings cleanup | SettingsSection custom collapsible component. Six sections: Blocking & Protection, Challenge, Your Data, About, Account, Developer. No functionality removed. | 0c8a3f7 |
+| Q8 | End-to-end verify | Traced full chain (shield tap -> CostEvent/ShieldEvent -> ChallengeManager -> Insight). Added category-block warning in onboarding. Threaded coarse `source` ("app"/"category"/"web") through ShieldActionExtension into CostEvent (both the stay-blocked and reflection paths) since no writer populated it before. Fixed stale onboarding/legal copy still referencing removed Vault/Journal/multi-exercise features. /security-review on the boundary: no findings, source never carries more than the coarse literal and CostEvent still never syncs. | (pending) |
 | B3 | Monitor coarse source | Monitor no longer leaks the raw event name as source (part of Q8, done early). | 6d8e5cc |
 
 ## Remaining
 
-| # | Query | What is left |
-|---|-------|--------------|
-| Q8 (NEXT) | End-to-end verify | Trace full chain (shield attempt -> ReflectionGate -> UnlockView -> ChallengeManager save -> Insight read), timed-unlock re-block, category-block warning, no app names sync, /security-review on the boundary. B3 done. |
-| Q8 | End-to-end verify | Trace the full chain (shield attempt -> ReflectionGate -> UnlockView -> ChallengeManager save -> Insight read), confirm timed-unlock re-block survives app kill, category-block warning, no app names sync, run /security-review on the boundary. B3 already done. |
+None - all 8 queries + B3 complete.
 
 ## Side work (not part of the coherence pass)
 
@@ -32,6 +30,10 @@ the scannable summary. Latest pushed commit: 22fbc3c.
 
 ## Known debt to revisit (outside the original 8)
 
-- Pre-existing em-dashes in user-facing copy + comments across the codebase.
+- Pre-existing em-dashes in user-facing copy + comments across the codebase (most legal-doc blocks
+  not directly touched by Q8 still have them).
 - Two parallel event logs (ShieldEvent -> bypass_events vs on-device CostEvent) still both record a bypass.
 - AppMeta.weeklyBudget key still stores a monthly value (legacy key kept for back-compat).
+- UnlockView never clears `cr_active_token` / `cr_active_source` on its own (only ReflectionGateView
+  does); pre-existing asymmetry, not a correctness bug today but worth tidying if a third reader
+  of those keys is ever added.
