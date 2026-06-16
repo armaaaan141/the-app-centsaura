@@ -52,6 +52,61 @@ folded into Query 5 (retire with decode-safe migration when their call sites are
 Q4 done and green. PAUSED mid-investigation of QUERY 5 (no code changed yet, tree clean
 and green at Q4 commit f7b6ea1). Resume notes below.
 
+## QUERY 5 FINAL DESIGN (HIG pass done; decisions locked; implement next)
+
+Founder decisions: 1a (single non-physical fallback, Accessibility-Mode-ONLY, no menu,
+default funnel stays the pure 4-phase pushup flow) + 2a (keep savings amount logging).
+HIG pass (apple-hig-expert) done. adversarial-reviewer runs AFTER the build is green.
+
+REFLECTION OWNERSHIP (resolves the "no duplication" + constraint-3 tension):
+- UnlockView becomes the canonical 4-phase flow and gains `init(startAtChallenge: Bool=false)`.
+- ReflectionGateView (shield-tap gate) stays. Its onDoPushups path presents
+  UnlockView(startAtChallenge: true), which SKIPS costReceipt+reflection so reflection
+  never runs twice in one journey. Direct/forced entries (punishment_pending) run the full
+  flow. Update 3 instantiation sites: NotificationCoordinator:102 (showPunishment, full),
+  :106-112 (gate handoff -> startAtChallenge:true), DailyMessage:328 (banner, full),
+  SettingsView:566 (dev, full).
+
+4 PHASES (UnlockPhase reduced to): costReceipt -> reflection -> pushups(instructions ->
+countdown -> exercising -> punishmentComplete) -> savingsReveal. Plus terminal hardBlocked,
+deadlineExpired. Accessibility: `commitmentType` replaces the pushups sub-flow ONLY when
+challenge.accessibilityMode (type the commitment phrase to clear; one screen, no menu).
+
+onAppear: drop the daily==2/daily>=3 branching (goalConfirmation/mandatoryReflection gates
+gone). Start phase = startAtChallenge ? .instructions : .costReceipt. Keep recordBypassAttempt
++ startDeadlineCountdown.
+
+REMOVE phases+views+helpers: goalReminder, goalConfirmation, journalPrompt, emotionalSupport,
+rewardAuditEmotion, breathing, wallSitting, typing, unscrambling, emotionTagging, old
+mandatoryReflection. Remove startWallSit, handleTypingInput, checkUnscramble, breathing
+logic, MoneyWords usage, and their @State. Pushups only: beginChallenge always startCountdown;
+no weeklyUnlockCount==0 breathing-first; challengeDescription = "<reps> Push-Ups";
+exercisingView/startPoseSession use .pushups.
+
+KEEP VERBATIM (core, do not break): exercisingView + CameraPreviewView + startPoseSession +
+BodyPoseRepCounter wiring (native Vision), countdownView/startCountdown, punishmentCompleteView,
+savingsRevealView (incl. loggedBypassAmount), deadline banner + startDeadlineCountdown +
+handleExpiredPunishment, hardBlockedView, deadlineExpiredView.
+
+CHALLENGEMANAGER: force currentChallengeType = .pushups; remove pickRandomChallenge + the
+situps/squats/wallSit/typing/unscramble branches + breathing-first; confirm/keep repsRequired
+escalation 10 -> +5 -> +10 -> +15 by weeklyUnlockCount, 3h deadline, hard block after 10
+weekly unlocks (isHardBlocked). RETIRE (decode-safe, their only callers are the removed
+UnlockView gates): CopingChoice, BypassCopingChoice, recordBypassCopingChoice,
+bypassCopingChoices, copingWinsCount, BypassAuditEntry, recordBypassAudit, bypassAuditEntries,
+lastBypassEmotion, mostCommonBypassEmotion, personalizedTypingPhrase.
+
+REFLECTION step: ImpulseReason Menu + TextEditor (>=15 chars). Fuzzy match (NO AI): on submit,
+if no dropdown reason picked, score the text against each ImpulseReason label via pure string
+similarity (token-overlap or normalized Levenshtein) and store nearest as CostEvent.reason.
+Write a CostEvent like ReflectionGateView does, then -> instructions.
+
+HIG to apply: a 4-step progress indicator; request camera ONLY at exercising (point of use)
+with a graceful denied/Settings state; 44pt targets; VoiceOver labels on the reason Menu +
+TextEditor; keep phase switching IN-VIEW (no modal-within-modal).
+
+--- earlier raw investigation notes below ---
+
 ## QUERY 5 resume notes (investigation done, implementation NOT started)
 
 Goal: collapse UnlockView (~1700 lines, ~21 phases) to 4 phases, pushups only.
