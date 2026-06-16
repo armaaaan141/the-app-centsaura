@@ -53,16 +53,20 @@ session, and at least once every 5 queries. Build (filtered) between every query
                   avgTemptationThisWeek, temptationByWeekday, hardestWeekdayName,
                   vaultConversionRate, unlockedVaultItems, lockedVaultItems) removed.
                   Day31TransitionView: vault-items recap row replaced with 4-row stat table.
-- [ ] QUERY 7   - Settings cleanup into DisclosureGroup sections. Build after.
+- [x] QUERY 7   - DONE (build green). SettingsView rewritten with custom SettingsSection
+                  collapsible component (icon + title + animated chevron). Six sections:
+                  Blocking & Protection (open), Challenge (open), Your Data (closed),
+                  About (closed), Account (closed), Developer (#if DEBUG, closed). No
+                  functionality removed; reset moved to Account section.
 - [~] QUERY 8   - Verify handoffs + boundaries end to end. B3 (Monitor source -> coarse
                   value) DONE EARLY. Still pending: full end-to-end boundary verify +
                   /security-review on the boundary. Final pass.
 
 ## Current status
 
-QUERIES 1-6 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
-unchanged (no extension changes in Q6). Latest commit at this update: (Q6 commit pending).
-NEXT: QUERY 7 (Settings cleanup into DisclosureGroup sections).
+QUERIES 1-7 COMPLETE + B3, all building green (xcodebuild iOS Simulator). Shield appex
+unchanged (no extension changes in Q6/Q7). Latest commit at this update: (Q7 commit pending).
+NEXT: QUERY 8 (end-to-end verify + /security-review on the boundary).
 
 Done-state recap:
 - Q1 wage removal; Q2 stop CostEvent sync (+ supabase-setup.md flags cost_events droppable);
