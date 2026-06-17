@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
     @EnvironmentObject var challenge: ChallengeManager
@@ -14,6 +15,8 @@ struct SettingsView: View {
     @State private var showSignOutConfirm = false
     @State private var showDeleteAccountConfirm = false
     @State private var accountActionError: String?
+
+    @State private var notificationsDenied = false
 
     @State private var expandBlocking = true
     @State private var expandChallenge = true
@@ -78,6 +81,7 @@ struct SettingsView: View {
                     .centsauraCard()
 
                     SettingsSection(icon: "shield.fill", title: "Blocking & Protection", isExpanded: $expandBlocking) {
+                        if notificationsDenied { notificationWarningContent }
                         passkeyContent
                         if challenge.challengeActive { appRemovalContent }
                     }
@@ -173,6 +177,13 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will suspend app blocking for 24 hours. You only get one per challenge. This cannot be undone.")
+        }
+        .onAppear {
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                DispatchQueue.main.async {
+                    notificationsDenied = settings.authorizationStatus == .denied
+                }
+            }
         }
     }
 
@@ -289,6 +300,42 @@ struct SettingsView: View {
         .background(Color.centsauraCardBg)
         .cornerRadius(16)
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.centsauraDivider, lineWidth: 1))
+    }
+
+    // Notifications power the "Tell me why" return-to-app nudge. iOS only asks
+    // once per install, so once denied the system dialog won't reappear; this
+    // is the only way back into turning it on without deleting and reinstalling.
+    private var notificationWarningContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(Color.orange.opacity(0.12)).frame(width: 44, height: 44)
+                    Image(systemName: "bell.slash.fill").font(.system(size: 20, weight: .semibold)).foregroundColor(.orange)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Notifications are off")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundColor(.centsauraTextPrimary)
+                    Text("\"Tell me why\" can't bring you back into the app without them.")
+                        .font(.system(size: 12, design: .rounded))
+                        .foregroundColor(.centsauraTextSecondary)
+                }
+            }
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            } label: {
+                Text("Open Notification Settings")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity).frame(height: 46)
+                    .background(Color.centsauraCoral)
+                    .cornerRadius(12)
+            }
+        }
+        .padding(16)
+        .background(Color.centsauraCardBg)
+        .cornerRadius(16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.3), lineWidth: 1))
     }
 
     // MARK: - Challenge

@@ -72,3 +72,14 @@ exhaustiveness warning for no benefit, so it stays as a defensive no-op.
 
 Build green (iOS Simulator). Not yet device-tested (per CLAUDE.md, shield/notification behavior
 must be verified on a real device, not the simulator).
+
+Follow-up: user tested and the notification prompt still didn't appear. No entitlement is
+needed for local notifications (confirmed against Centsaura.entitlements - only family-controls
++ app-group are present, and that's correct; aps-environment is only for remote push). Root
+cause: iOS shows the permission dialog exactly once per install. NotificationCoordinator.swift's
+silent onAppear request had already run on a prior build/launch and recorded a decision (almost
+certainly denied, since that's the original symptom) - the new onboarding-time request can never
+re-trigger the dialog on an already-decided install, only a fresh delete+reinstall would.
+Added a "Notifications are off" warning card in SettingsView.swift's Blocking & Protection
+section (checks `getNotificationSettings().authorizationStatus == .denied` on appear) with a
+button that deep-links to iOS Settings, since code can never re-prompt once denied. Build green.
