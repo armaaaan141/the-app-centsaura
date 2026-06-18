@@ -57,7 +57,13 @@ struct CentsauraApp: App {
     @State private var showPunishment = false
     // True only when the punishment is reached from the shield gate (reflection
     // already done), so UnlockView skips its Cost Receipt + reflection phases.
+    // Also the signal that this is the push-up exchange, not a forced/direct
+    // punishment, so UnlockView grants entry on completion instead of "Still
+    // Blocked." The reps + token below are captured by the gate before this
+    // view's own bypass-attempt recording would shift the daily tier.
     @State private var punishmentStartAtChallenge = false
+    @State private var pushupEntryReps: Int = 0
+    @State private var pushupEntryToken: Data? = nil
     @State private var showReflection = false
     @State private var showDeadlineExpiredAlert = false
     @State private var showDay31 = false
@@ -75,18 +81,33 @@ struct CentsauraApp: App {
 
         // Register the punishment category so the "Open Challenge" action button on
         // the notification banner is handled correctly by our delegate above.
-        let openAction = UNNotificationAction(
+        let openChallengeAction = UNNotificationAction(
             identifier: "OPEN_CHALLENGE",
             title: "Open Challenge",
             options: [.foreground]
         )
-        let category = UNNotificationCategory(
+        let punishmentCategory = UNNotificationCategory(
             identifier: "CENTSAURA_PUNISHMENT",
-            actions: [openAction],
+            actions: [openChallengeAction],
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+
+        // Separate category for the "Tell me why" reflect notification — distinct
+        // copy from punishment, since no challenge exists at this point.
+        let openReflectAction = UNNotificationAction(
+            identifier: "OPEN_REFLECT",
+            title: "Open Centsaura",
+            options: [.foreground]
+        )
+        let reflectCategory = UNNotificationCategory(
+            identifier: "CENTSAURA_REFLECT",
+            actions: [openReflectAction],
+            intentIdentifiers: [],
+            options: []
+        )
+
+        UNUserNotificationCenter.current().setNotificationCategories([punishmentCategory, reflectCategory])
 
         // Listen for the shield action extension's cross-process nudge.
         registerShieldDarwinObserver()
@@ -102,19 +123,26 @@ struct CentsauraApp: App {
                     .environmentObject(report)
                     .preferredColorScheme(.dark)
                     .sheet(isPresented: $showPunishment) {
-                        UnlockView(startAtChallenge: punishmentStartAtChallenge)
+                        UnlockView(
+                            startAtChallenge: punishmentStartAtChallenge,
+                            grantsEntryOnComplete: punishmentStartAtChallenge,
+                            repsOverride: punishmentStartAtChallenge ? pushupEntryReps : nil,
+                            entryTokenData: punishmentStartAtChallenge ? pushupEntryToken : nil
+                        )
                             .environmentObject(challenge)
+                            .environmentObject(blocking)
                             // A swipe-away after completing the reps but before
                             // tapping through would skip recordPunishment. Force
                             // the buttons (Go Back exits intentionally via dismiss).
                             .interactiveDismissDisabled()
                     }
                     .sheet(isPresented: $showReflection) {
-                        ReflectionGateView(onDoPushups: {
+                        ReflectionGateView(onDoPushups: { reps, token in
                             showReflection = false
-                            // Reflection already happened in the gate. Hand off to the
-                            // push-up challenge and skip UnlockView's reflection phase.
-                            challenge.triggerPunishment()
+                            // Reflection gate already ran; hand off to the push-up
+                            // exchange and skip UnlockView's reflection phase.
+                            pushupEntryReps = reps
+                            pushupEntryToken = token
                             punishmentStartAtChallenge = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                                 showPunishment = true
@@ -122,7 +150,7 @@ struct CentsauraApp: App {
                         })
                         .environmentObject(challenge)
                         .environmentObject(blocking)
-                        // Force one of the three logged choices — a swipe-dismiss
+                        // Force one of the two logged choices — a swipe-dismiss
                         // would escape the gate AND skip the event log.
                         .interactiveDismissDisabled()
                     }
@@ -240,8 +268,9 @@ struct CentsauraApp: App {
         guard appGroupDefaults?.bool(forKey: "punishment_pending") == true else { return }
 
         // The reflection gate takes precedence — don't stack the pushup sheet
-        // under it. (The gate's "do push-ups" path clears reflection-pending
-        // before arming punishment, so the chained hand-off still works.)
+        // under it. (This flag is only set by a forced/direct punishment, e.g.
+        // a usage-threshold breach from the monitor extension; the gate's own
+        // push-up exchange never touches it.)
         guard appGroupDefaults?.bool(forKey: CostReceiptKeys.reflectionPending) != true, !showReflection else { return }
 
         // Don't re-show or re-log if the sheet is already on screen.

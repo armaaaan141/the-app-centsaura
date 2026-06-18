@@ -296,6 +296,20 @@ class ChallengeManager: ObservableObject {
         }
     }
 
+    /// Same tier shape as repsRequired, keyed off today's bypass attempts
+    /// instead of this week's. Used by the reflection gate's push-up-to-enter
+    /// exchange, which trades reps for a timed window rather than escalating a
+    /// missed-deadline punishment.
+    var dailyExchangeRepsRequired: Int {
+        switch dailyBypassCount {
+        case 0...1:  return baseRepCount
+        case 2...3:  return baseRepCount + 5
+        case 4...5:  return baseRepCount + 10
+        case 6...8:  return baseRepCount + 15
+        default:     return baseRepCount + 20
+        }
+    }
+
     var nextAttemptTriggersHardBlock: Bool {
         return weeklyUnlockCount >= 9
     }
@@ -359,16 +373,19 @@ class ChallengeManager: ObservableObject {
 
     // ── Actions: Punishment ───────────────────────────────────
 
-    func recordPunishment(useGraceDay: Bool = false) {
+    func recordPunishment(useGraceDay: Bool = false, preservesStreak: Bool = false) {
         weeklyUnlockCount += 1
         bypassCount += 1
         if useGraceDay && graceDaysRemaining > 0 {
             graceDaysRemaining -= 1
             // Grace day: streak preserved — do NOT mark today as a bypass day
-        } else {
+        } else if !preservesStreak {
             currentStreak = 0
             lastBypassDate = Date()   // Track so checkDayRollover won't award clean day
         }
+        // preservesStreak: the reflection gate's push-up exchange already paid
+        // its cost in reps, not a missed deadline — no streak penalty, and no
+        // grace day spent.
         if weeklyUnlockCount >= 10 { triggerHardBlock() }
         ShieldEventSync.shared.recordLocalEvent(ShieldEvent(
             kind: "punishment_completed",
@@ -380,17 +397,6 @@ class ChallengeManager: ObservableObject {
         defaults.set(false, forKey: "punishment_pending")
         defaults.synchronize()
         saveToDefaults()
-    }
-
-    /// Escalation path from the reflection gate: the user chose push-ups instead
-    /// of writing. Arm the push-up challenge (UnlockView reads these).
-    func triggerPunishment() {
-        currentChallengeType = .pushups
-        defaults.set(true, forKey: "punishment_pending")
-        if defaults.object(forKey: "punishment_deadline") == nil {
-            defaults.set(Date().addingTimeInterval(3 * 60 * 60), forKey: "punishment_deadline")
-        }
-        defaults.synchronize()
     }
 
     func triggerHardBlock() {

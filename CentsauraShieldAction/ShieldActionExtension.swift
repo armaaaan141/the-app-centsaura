@@ -119,7 +119,8 @@ class ShieldActionExtension: ShieldActionDelegate {
         content.title = "Before you buy"
         content.body = "Take ten seconds. Open Centsaura and tell yourself why you need this."
         content.sound = .default
-        content.categoryIdentifier = "CENTSAURA_PUNISHMENT"
+        content.categoryIdentifier = "CENTSAURA_REFLECT"
+        content.interruptionLevel = .timeSensitive
         content.userInfo = ["url": "centsaura://reflect"]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
         UNUserNotificationCenter.current().add(

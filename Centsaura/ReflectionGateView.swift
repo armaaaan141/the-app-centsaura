@@ -3,10 +3,10 @@ import SwiftUI
 // MARK: - ReflectionGateView
 //
 // The V1 differentiator: shown when the user taps "Tell me why" on the shield.
-// Re-presents the Cost Receipt, then requires a short written reflection before
-// the "proceed" path unlocks. The encouraged choice (stay blocked) is the
-// dominant, friction-free button; proceeding is gated and de-emphasized;
-// push-ups are the escalation alternative to writing.
+// Re-presents the Cost Receipt, then offers exactly two paths back into the
+// app, both costed: write a real reflection (>=15 chars) and proceed, or skip
+// writing and pay in push-ups instead, scaled to how many times the shield
+// has already been hit today.
 //
 // Every exit writes a complete CostEvent (App Group + Supabase) — the training
 // flywheel must never miss a path.
@@ -17,9 +17,10 @@ struct ReflectionGateView: View {
     @EnvironmentObject var blocking: BlockingManager
     @Environment(\.dismiss) private var dismiss
 
-    /// Invoked when the user picks the push-up escalation; the host presents the
-    /// existing QuickPose challenge sheet.
-    var onDoPushups: () -> Void
+    /// Invoked when the user picks the push-up exchange instead of writing.
+    /// The host presents the push-up challenge sheet with the given rep count
+    /// and grants the active app's timed unlock on completion.
+    var onDoPushups: (Int, Data?) -> Void
 
     @State private var reflection: String = ""
     @State private var selectedReason: ImpulseReason? = nil
@@ -193,47 +194,39 @@ struct ReflectionGateView: View {
 
     private var choices: some View {
         VStack(spacing: 12) {
-            // Encouraged path — always available, no friction.
-            Button {
-                resolve(outcome: .stayedBlocked, unlockSeconds: 0)
-            } label: {
-                Text("You're right — stay blocked")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(Color.centsauraCoral)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-
-            // Gated buy path — only after a real reflection.
+            // Pay with a real reflection.
             Button {
                 guard reflectionValid else { return }
                 blocking.grantTimedUnlock(tokenData: activeTokenData, minutes: 10)
                 resolve(outcome: .proceeded, unlockSeconds: 600)
             } label: {
                 Text("Proceed for 10 minutes")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundColor(reflectionValid ? .centsauraTextPrimary : .centsauraTextSecondary)
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(reflectionValid ? Color.centsauraDivider : Color.centsauraDivider.opacity(0.5), lineWidth: 1)
-                    )
+                    .padding(.vertical, 16)
+                    .background(reflectionValid ? Color.centsauraCoral : Color.centsauraCoral.opacity(0.4))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .disabled(!reflectionValid)
 
-            // Escalation alternative to writing.
+            // Pay with push-ups instead — no writing required, reps scale with
+            // how many times the shield has already been hit today.
             Button {
+                let reps = challenge.dailyExchangeRepsRequired
+                let token = activeTokenData
                 resolve(outcome: .didPushups, unlockSeconds: 0)
-                onDoPushups()
+                onDoPushups(reps, token)
             } label: {
-                Text("Skip writing — do 20 push-ups instead")
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                Text("Do \(challenge.dailyExchangeRepsRequired) push-ups instead, get 10 minutes")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundColor(.centsauraTextSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 14)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(Color.centsauraDivider, lineWidth: 1)
+                    )
             }
         }
         .padding(.top, 4)

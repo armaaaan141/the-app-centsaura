@@ -22,11 +22,24 @@ import UserNotifications
 
 struct UnlockView: View {
     @EnvironmentObject var challenge: ChallengeManager
+    @EnvironmentObject var blocking: BlockingManager
     @Environment(\.dismiss) var dismiss
 
     /// True when reflection already happened upstream (shield gate). Skips the
     /// Cost Receipt + reflection phases so the reflection step never runs twice.
     var startAtChallenge: Bool = false
+
+    /// True for the reflection gate's push-up exchange: completing the reps
+    /// grants a timed unlock instead of leaving the app blocked, so the
+    /// missed-deadline mechanics (countdown, streak reset) don't apply.
+    var grantsEntryOnComplete: Bool = false
+    /// Reps required for this session, captured by the gate before this view's
+    /// own bypass-attempt recording would shift the daily tier. Falls back to
+    /// the weekly-escalation count for the forced/direct punishment flow.
+    var repsOverride: Int? = nil
+    /// The blocked app's token, captured by the gate so the unlock can be
+    /// granted for the right app once reps are done.
+    var entryTokenData: Data? = nil
 
     @State private var phase: UnlockPhase = .costReceipt
 
@@ -74,9 +87,12 @@ struct UnlockView: View {
         case commitment        // Accessibility Mode fallback for the push-up step
         case cameraDenied
         case punishmentComplete
+        case entryGranted      // grantsEntryOnComplete: reps paid, unlock granted
         case savingsReveal
         case deadlineExpired
     }
+
+    private var effectiveRepsRequired: Int { repsOverride ?? challenge.repsRequired }
 
     // MARK: - Body
 
@@ -96,6 +112,7 @@ struct UnlockView: View {
                 case .commitment:         commitmentView
                 case .cameraDenied:       cameraDeniedView
                 case .punishmentComplete: punishmentCompleteView
+                case .entryGranted:       entryGrantedView
                 case .savingsReveal:      savingsRevealView
                 case .deadlineExpired:    deadlineExpiredView
                 }
@@ -104,6 +121,7 @@ struct UnlockView: View {
             // Deadline banner on the funnel phases (not on terminal screens).
             if deadlineTimeRemaining > 0,
                phase != .punishmentComplete,
+               phase != .entryGranted,
                phase != .savingsReveal,
                phase != .deadlineExpired,
                !challenge.isHardBlocked {
@@ -115,7 +133,9 @@ struct UnlockView: View {
         }
         .onAppear {
             challenge.recordBypassAttempt()
-            startDeadlineCountdown()
+            // The push-up exchange has no missed-deadline risk — only the
+            // forced/direct punishment flow watches a countdown.
+            if !grantsEntryOnComplete { startDeadlineCountdown() }
             // Skip Cost Receipt + reflection when the shield gate already ran them.
             phase = startAtChallenge ? .instructions : .costReceipt
         }
@@ -137,7 +157,7 @@ struct UnlockView: View {
         case .instructions, .countdown,
              .exercising, .commitment,
              .cameraDenied:                    return 3
-        case .punishmentComplete, .savingsReveal: return 4
+        case .punishmentComplete, .entryGranted, .savingsReveal: return 4
         case .deadlineExpired:                 return 4
         }
     }
@@ -392,10 +412,10 @@ struct UnlockView: View {
                     .font(.system(size: 24))
                     .foregroundColor(.centsauraCoral)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(challenge.accessibilityMode ? "Type a commitment" : "\(challenge.repsRequired) Push-Ups")
+                    Text(challenge.accessibilityMode ? "Type a commitment" : "\(effectiveRepsRequired) Push-Ups")
                         .font(.system(size: 18, weight: .black, design: .rounded))
                         .foregroundColor(.centsauraTextPrimary)
-                    Text("Attempt \(challenge.weeklyUnlockCount + 1) this week")
+                    Text(grantsEntryOnComplete ? "Attempt \(challenge.dailyBypassCount + 1) today" : "Attempt \(challenge.weeklyUnlockCount + 1) this week")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(.centsauraTextSecondary)
                 }
@@ -562,7 +582,7 @@ struct UnlockView: View {
                         .font(.system(size: 80, weight: .black, design: .rounded))
                         .foregroundColor(.centsauraCoral)
                         .shadow(color: .black.opacity(0.6), radius: 6)
-                    Text("of \(challenge.repsRequired) PUSH-UPS")
+                    Text("of \(effectiveRepsRequired) PUSH-UPS")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                         .shadow(color: .black.opacity(0.7), radius: 2)
@@ -622,7 +642,7 @@ struct UnlockView: View {
         repIntensity = 0
         let counter = BodyPoseRepCounter(
             exercise: .pushups,
-            targetReps: challenge.repsRequired,
+            targetReps: effectiveRepsRequired,
             onUpdate: { count, feedback, depth in
                 self.repCount = count
                 self.repFeedback = feedback
@@ -743,6 +763,38 @@ struct UnlockView: View {
                 withAnimation { phase = .savingsReveal }
             } label: {
                 Text("I Accept This").primaryButtonStyle()
+            }
+            .padding(.horizontal, 24).padding(.bottom, 40)
+        }
+    }
+
+    // MARK: - Entry Granted (push-up exchange paid off)
+
+    var entryGrantedView: some View {
+        VStack(spacing: 28) {
+            Spacer()
+
+            ZStack {
+                Circle().fill(Color.centsauraGold.opacity(0.12)).frame(width: 120, height: 120)
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.system(size: 64)).foregroundColor(.centsauraGold).goldGlow()
+            }
+
+            VStack(spacing: 12) {
+                Text("You're In.")
+                    .font(.system(size: 32, weight: .black, design: .rounded))
+                    .foregroundColor(.centsauraTextPrimary)
+                Text("Reps done. You have 10 minutes before the block returns.")
+                    .font(.system(size: 16, design: .rounded))
+                    .foregroundColor(.centsauraTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+
+            Spacer()
+
+            Button { dismiss() } label: {
+                Text("Continue").primaryButtonStyle()
             }
             .padding(.horizontal, 24).padding(.bottom, 40)
         }
@@ -891,7 +943,14 @@ struct UnlockView: View {
     private func markChallengeComplete() {
         guard phase != .deadlineExpired, !didComplete else { return }
         deadlineTimer?.invalidate()
-        withAnimation { phase = .punishmentComplete }
+        if grantsEntryOnComplete {
+            didComplete = true
+            challenge.recordPunishment(preservesStreak: true)
+            blocking.grantTimedUnlock(tokenData: entryTokenData, minutes: 10)
+            withAnimation { phase = .entryGranted }
+        } else {
+            withAnimation { phase = .punishmentComplete }
+        }
     }
 
     private func dismissFromSavings() {
