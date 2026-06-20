@@ -16,3 +16,10 @@ Photo*.jpg
 Photo*.jpeg
 Screenshot*.png
 71733a95-a107-4e7d-b621-a38da23ec030.png
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
