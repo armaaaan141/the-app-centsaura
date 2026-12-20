@@ -48,6 +48,6 @@ I didn't want this app knowing more than it needs to.
 
 ## Where it's at
 
-V1 has all the features. The last thing I did was a big cleanup pass (it's all in `PROGRESS.md`). I merged everything onto one data model, cut the unlock flow down to four steps, and locked down what data gets synced. I'm taking a break from it right now.
+V1 has all the features. The last thing I did was a big cleanup pass. I merged everything onto one data model, cut the unlock flow down to four steps, and locked down what data gets synced. I'm taking a break from it right now.
 
 Made by Armaan Manjiyani.
