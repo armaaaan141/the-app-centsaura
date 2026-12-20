@@ -11,7 +11,7 @@ Centsaura is an iOS app that helps you stop impulse spending. You pick the shopp
 
 ## Tech stack
 
-- **Swift + SwiftUI**, iOS 16+
+- **Swift + SwiftUI**, targeting iOS 26
 - **Screen Time APIs:** FamilyControls, ManagedSettings, DeviceActivity, with shield configuration and shield action extensions
 - **Apple Vision + AVFoundation** for push-up rep counting (`VNDetectHumanBodyPoseRequest`, joint-angle hysteresis)
 - **Swift Charts** for the Insights tab
@@ -28,7 +28,7 @@ Centsaura is an iOS app that helps you stop impulse spending. You pick the shopp
 | `CentsauraShieldAction/` | Handles button taps on the shield and hands off to the app |
 | `CentsauraMonitor/` | DeviceActivity monitor extension |
 | `Shared/` | Code and data models shared between the app and its extensions |
-| `CentsauraTests/` | Unit tests, including the rep counting engine |
+| `CentsauraTests/` | Standalone test harness for the rep counting engine (see its README) |
 | `index.html` | Waitlist landing page |
 
 ## Privacy
