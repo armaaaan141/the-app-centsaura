@@ -1,51 +1,53 @@
 # Centsaura
 
-Centsaura is an iOS app that helps you stop impulse spending. You pick the shopping apps and sites that tempt you, and Centsaura blocks them with Apple's Screen Time shields. To get past the block, you have to slow down, reflect on why you want in, and earn it with push-ups that the app counts using your camera.
+I built Centsaura to help people stop impulse buying. It's an iOS app that blocks the shopping apps and sites you pick using Apple's Screen Time. If you want back in, you have to stop and think about why, and then do push-ups to earn it. The app counts the push-ups with your camera.
 
 ## How it works
 
-1. **Block.** During onboarding you choose the apps, categories and websites to block (FamilyControls / ManagedSettings).
-2. **Reflect.** Tapping a blocked app opens a shield. To continue, you see a Cost Receipt showing how much of this month's budget is left, then pick a reason for the impulse (bored, stressed, sale/FOMO, saw an ad, and so on).
-3. **Earn it.** Push-ups unlock the app. Reps are counted on device with Apple Vision body pose detection. The rep count rises the more you unlock in a week (10, then 15, 25, 40), and there is a hard block after 10 unlocks in a week.
-4. **See the pattern.** The Insights tab charts bypasses vs clean days over 12 weeks, ranks your top impulse reasons, and tracks money saved. Streaks, XP and "Aura" levels reward clean days.
+1. **Block.** When you set up the app, you pick the apps, categories and websites you want blocked.
+2. **Reflect.** When you try to open one, you get a shield screen. It shows how much of your monthly budget you have left and asks why you want to buy something right now (bored, stressed, there's a sale, saw an ad, etc).
+3. **Earn it.** You unlock it by doing push-ups. I count the reps on device with Apple Vision body pose detection. The more you unlock in a week, the more reps it takes (10, then 15, 25, 40). After 10 unlocks in a week you're hard blocked.
+4. **See the pattern.** The Insights tab shows the last 12 weeks, your most common reasons for wanting to spend, and how much money you've saved. You also get streaks, XP and Aura levels for clean days.
 
-## Tech stack
+## What I used
 
-- **Swift + SwiftUI**, targeting iOS 26
-- **Screen Time APIs:** FamilyControls, ManagedSettings, DeviceActivity, with shield configuration and shield action extensions
-- **Apple Vision + AVFoundation** for push-up rep counting (`VNDetectHumanBodyPoseRequest`, joint-angle hysteresis)
-- **Swift Charts** for the Insights tab
-- **Supabase** for auth and syncing coarse progress data, with Row Level Security on every table
-- **GitHub Actions** keep-alive job for the Supabase project
-- A static **waitlist landing page** (`index.html`) backed by Supabase
+- Swift and SwiftUI, targeting iOS 26
+- Screen Time APIs (FamilyControls, ManagedSettings, DeviceActivity) with shield configuration and shield action extensions
+- Apple Vision and AVFoundation for counting push-ups (`VNDetectHumanBodyPoseRequest` with joint angle hysteresis)
+- Swift Charts for the Insights tab
+- Supabase for accounts and syncing basic progress data, with Row Level Security on every table
+- A GitHub Actions job that keeps the Supabase project awake
+- A waitlist landing page (`index.html`) that also uses Supabase
 
-## Project structure
+## How the project is set up
 
-| Folder | What it is |
+| Folder | What's in it |
 | --- | --- |
 | `Centsaura/` | The main app: onboarding, dashboard, unlock flow, insights, settings |
-| `CentsauraShield/` | Shield configuration extension (the screen shown over a blocked app) |
-| `CentsauraShieldAction/` | Handles button taps on the shield and hands off to the app |
+| `CentsauraShield/` | The shield screen you see over a blocked app |
+| `CentsauraShieldAction/` | Handles the buttons on the shield and sends you into the app |
 | `CentsauraMonitor/` | DeviceActivity monitor extension |
-| `Shared/` | Code and data models shared between the app and its extensions |
-| `CentsauraTests/` | Standalone test harness for the rep counting engine (see its README) |
-| `index.html` | Waitlist landing page |
+| `Shared/` | Code and models the app and extensions share |
+| `CentsauraTests/` | A test script for the rep counting engine (see its README) |
+| `index.html` | Waitlist page |
 
 ## Privacy
 
-- Blocked app names never leave the device. Only a coarse source (app, category or web) is synced.
-- Reflection text and spending details stay on device.
-- Supabase tables use Row Level Security, and users can delete their account and data.
+I didn't want this app knowing more than it needs to.
+
+- The names of the apps you block never leave your phone. The only thing that syncs is whether it was an app, a category or a website.
+- What you write when you reflect, and your spending info, stay on your phone.
+- Every Supabase table has Row Level Security, and you can delete your account and data.
 
 ## Running it
 
 1. Open `Centsaura.xcodeproj` in Xcode.
-2. Set your own development team and bundle IDs for the app and all three extensions. The Family Controls capability and an App Group are required.
-3. Follow `supabase-setup.md` to create a Supabase project, then put your project URL and publishable key in `Centsaura/SupabaseManager.swift`.
-4. Run on a **real iPhone**. Screen Time shields and camera rep counting do not work in the simulator.
+2. Set your own team and bundle IDs for the app and all three extensions. You need the Family Controls capability and an App Group.
+3. Follow `supabase-setup.md` to make a Supabase project, then put your project URL and publishable key in `Centsaura/SupabaseManager.swift`.
+4. Run it on a real iPhone. Screen Time shields and the camera rep counting don't work in the simulator.
 
-## Status
+## Where it's at
 
-V1 is feature complete. The most recent work was a full coherence pass (see `PROGRESS.md`): unifying the data model, simplifying the unlock flow to four steps, and tightening what data syncs to the backend. Development is currently paused.
+V1 has all the features. The last thing I did was a big cleanup pass (it's all in `PROGRESS.md`). I merged everything onto one data model, cut the unlock flow down to four steps, and locked down what data gets synced. I'm taking a break from it right now.
 
-Built by Armaan Manjiyani.
+Made by Armaan Manjiyani.
