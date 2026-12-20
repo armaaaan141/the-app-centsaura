@@ -1,4 +1,4 @@
-# Centsaura — Supabase Setup Guide
+# Centsaura - Supabase Setup Guide
 
 ---
 
@@ -15,8 +15,8 @@
 
 1. In the Supabase dashboard sidebar click **Settings → API**.
 2. Copy two values:
-   - **Project URL** — looks like `https://abcdefgh.supabase.co`
-   - **anon / public** key — a long JWT starting with `eyJ...`
+   - **Project URL** - looks like `https://abcdefgh.supabase.co`
+   - **anon / public** key - a long JWT starting with `eyJ...`
 
 > **Important:** Use the `anon` key in the app. The `service_role` / `sb_secret_` key bypasses Row Level Security and must never go in client code.
 
@@ -109,7 +109,7 @@ CREATE INDEX bypass_events_user_occurred
   ON public.bypass_events (user_id, occurred_at DESC);
 
 -- ── cost_events table  [DEPRECATED, droppable server-side] ───────────────────
--- DEPRECATION (V1 coherence pass): the client NO LONGER syncs cost events to
+-- DEPRECATION: the client NO LONGER syncs cost events to
 -- this table. CostEvents now live entirely on-device (cr_event_history + the
 -- month-unlock tally) and power the in-app Insight report only. They carried
 -- token_key (a per-app Screen Time identifier) and reflection_text (the user's
@@ -133,7 +133,7 @@ CREATE TABLE public.cost_events (
   reflection_text          TEXT,                   -- the user's own words; nullable
   outcome                  TEXT        NOT NULL CHECK (outcome IN ('proceeded','stayedBlocked','didPushups')),
   unlock_duration_granted  INTEGER     NOT NULL DEFAULT 0  -- seconds
-  -- PRIVACY: token_key is opaque. No app name/domain column — Screen Time
+  -- PRIVACY: token_key is opaque. No app name/domain column - Screen Time
   -- identity must never leave the device.
 );
 
@@ -177,7 +177,7 @@ REVOKE ALL ON FUNCTION public.delete_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.delete_account() TO authenticated;
 ```
 
-Verify it worked: click **Table Editor** in the sidebar — you should see a `challenges` table with the columns above.
+Verify it worked: click **Table Editor** in the sidebar - you should see a `challenges` table with the columns above.
 
 ---
 
@@ -201,7 +201,7 @@ If **Confirm email** is ON, new users will receive a confirmation email before t
 2. Click **File → Add Package Dependencies…**
 3. In the search bar paste: `https://github.com/supabase/supabase-swift`
 4. Click **Add Package**.
-5. When prompted to add to targets, check **Centsaura** (main target only — extensions don't need it).
+5. When prompted to add to targets, check **Centsaura** (main target only - extensions don't need it).
 6. Click **Add Package**.
 
 ---
@@ -220,13 +220,13 @@ Centsaura/SignUpView.swift
 Centsaura/ForgotPasswordView.swift
 ```
 
-`ContentView.swift` and `NotificationCoordinator.swift` were already in the project — they were edited in place so no action needed.
+`ContentView.swift` and `NotificationCoordinator.swift` were already in the project - they were edited in place so no action needed.
 
 ---
 
 ## Step 7: Build and test
 
-1. **Build** (⌘B) — resolve any missing Supabase import errors by checking Step 5 above.
+1. **Build** (⌘B) - resolve any missing Supabase import errors by checking Step 5 above.
 2. Run on a real device (Simulator is fine for auth; FamilyControls still needs device).
 3. Test the full flow:
    - Sign up with a new email → should route to ConsentView.
